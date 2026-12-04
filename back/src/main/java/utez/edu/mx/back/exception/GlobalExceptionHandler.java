@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import utez.edu.mx.back.utils.ApiResponse;
 
@@ -102,6 +105,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ApiResponse<Void> handleNoResource(NoResourceFoundException ex) {
         return ApiResponse.error(HttpStatus.NOT_FOUND, "La ruta solicitada no existe");
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ApiResponse<Void> handleMissingPart(MissingServletRequestPartException ex) {
+        return ApiResponse.error(HttpStatus.BAD_REQUEST,
+                "Falta la parte obligatoria '" + ex.getRequestPartName() + "' en la petición");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ApiResponse<Void> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
+        return ApiResponse.error(HttpStatus.CONTENT_TOO_LARGE, "El archivo excede el tamaño máximo permitido de 5 MB");
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ApiResponse<Void> handleMultipart(MultipartException ex) {
+        return ApiResponse.error(HttpStatus.BAD_REQUEST, "La petición debe enviarse como multipart/form-data válido");
     }
 
     @ExceptionHandler(BadCredentialsException.class)

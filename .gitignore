@@ -1,0 +1,12 @@
+# Entorno
+.env
+*.env.local
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+
+# SO
+.DS_Store
+Thumbs.db

@@ -23,6 +23,7 @@ public class SecurityConfig {
 
     private static final String[] PUBLIC_ROUTES = {
             "/api/auth/**",
+            "/api/public/**",
             "/actuator/health",
             "/error"
     };

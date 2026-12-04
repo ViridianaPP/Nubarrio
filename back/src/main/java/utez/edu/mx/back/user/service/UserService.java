@@ -80,7 +80,7 @@ public class UserService {
         user.setEmail(normalizedEmail);
         user.setPhone(normalizePhone(request.phone()));
         user.setRole(request.role());
-        return UserMapper.toResponse(userRepository.save(user));
+        return UserMapper.toResponse(userRepository.saveAndFlush(user));
     }
 
     @Transactional
@@ -90,7 +90,7 @@ public class UserService {
         }
         User user = getUser(id);
         user.setActive(active);
-        return UserMapper.toResponse(userRepository.save(user));
+        return UserMapper.toResponse(userRepository.saveAndFlush(user));
     }
 
     @Transactional
@@ -112,7 +112,7 @@ public class UserService {
         user.setName(request.name().trim());
         user.setLastName(request.lastName().trim());
         user.setPhone(normalizePhone(request.phone()));
-        return UserMapper.toResponse(userRepository.save(user));
+        return UserMapper.toResponse(userRepository.saveAndFlush(user));
     }
 
     @Transactional

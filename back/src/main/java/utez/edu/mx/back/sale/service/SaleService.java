@@ -4,9 +4,12 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import utez.edu.mx.back.exception.BadRequestException;
 import utez.edu.mx.back.exception.ConflictException;
@@ -18,11 +21,16 @@ import utez.edu.mx.back.inventory.service.InventoryService;
 import utez.edu.mx.back.notification.model.NotificationType;
 import utez.edu.mx.back.notification.service.NotificationService;
 import utez.edu.mx.back.product.model.Product;
+import utez.edu.mx.back.sale.controller.dto.CancelSaleRequest;
 import utez.edu.mx.back.sale.controller.dto.SaleItemRequest;
+import utez.edu.mx.back.sale.controller.dto.SaleListResponse;
 import utez.edu.mx.back.sale.controller.dto.SaleRequest;
+import utez.edu.mx.back.sale.controller.dto.SaleResponse;
 import utez.edu.mx.back.sale.controller.dto.SaleSyncRequest;
 import utez.edu.mx.back.sale.controller.dto.SaleSyncResult;
 import utez.edu.mx.back.sale.controller.dto.SaleSyncStatus;
+import utez.edu.mx.back.sale.controller.dto.SalesSummaryResponse;
+import utez.edu.mx.back.sale.controller.dto.TopProductResponse;
 import utez.edu.mx.back.sale.model.Sale;
 import utez.edu.mx.back.sale.model.SaleItem;
 import utez.edu.mx.back.sale.model.SalePaymentMethod;
@@ -30,10 +38,12 @@ import utez.edu.mx.back.sale.model.SaleSequence;
 import utez.edu.mx.back.sale.model.SaleStatus;
 import utez.edu.mx.back.sale.repository.SaleRepository;
 import utez.edu.mx.back.sale.repository.SaleSequenceRepository;
+import utez.edu.mx.back.sale.repository.SaleTotals;
 import utez.edu.mx.back.store.model.Store;
 import utez.edu.mx.back.store.service.StoreService;
 import utez.edu.mx.back.user.model.User;
 import utez.edu.mx.back.user.repository.UserRepository;
+import utez.edu.mx.back.utils.PageResponse;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -59,6 +69,7 @@ public class SaleService {
     private static final long CLIENT_CLOCK_TOLERANCE_MINUTES = 5;
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999999.99");
     private static final int CONFLICT_DETAIL_MAX_LENGTH = 2000;
+    private static final int TOP_PRODUCTS_LIMIT = 5;
 
     private final SaleRepository saleRepository;
     private final SaleSequenceRepository saleSequenceRepository;
@@ -90,6 +101,88 @@ public class SaleService {
         this.readTransaction = new TransactionTemplate(transactionManager);
         this.readTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.readTransaction.setReadOnly(true);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<SaleListResponse> findSales(Long sellerId, LocalDateTime from, LocalDateTime to,
+                                                    SaleStatus status, int page, int size) {
+        validateRange(from, to);
+        Store store = storeService.getOwnedStore(sellerId);
+        return PageResponse.from(saleRepository.search(store.getId(), status, from, to, newestFirst(page, size)),
+                SaleMapper::toListResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public SaleResponse findSale(Long sellerId, Long saleId) {
+        Store store = storeService.getOwnedStore(sellerId);
+        return SaleMapper.toResponse(saleRepository.findByIdAndStoreId(saleId, store.getId())
+                .orElseThrow(() -> saleNotFound(saleId)));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<SaleListResponse> findConflicts(Long sellerId, int page, int size) {
+        Store store = storeService.getOwnedStore(sellerId);
+        return PageResponse.from(saleRepository.findByStoreIdAndStockConflictTrue(store.getId(),
+                newestFirst(page, size)), SaleMapper::toListResponse);
+    }
+
+    /**
+     * Resumen de ventas COMPLETED en el rango (por fecha efectiva de venta): número de ventas, total vendido, ticket
+     * promedio y los 5 productos más vendidos por cantidad.
+     */
+    @Transactional(readOnly = true)
+    public SalesSummaryResponse summarize(Long sellerId, LocalDateTime from, LocalDateTime to) {
+        validateRange(from, to);
+        Store store = storeService.getOwnedStore(sellerId);
+        SaleTotals totals = saleRepository.summarize(store.getId(), from, to);
+        long count = totals == null ? 0 : totals.salesCount();
+        BigDecimal totalSold = totals == null || totals.totalSold() == null
+                ? BigDecimal.ZERO.setScale(2) : totals.totalSold().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal averageTicket = count == 0
+                ? BigDecimal.ZERO.setScale(2) : totalSold.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP);
+        List<TopProductResponse> topProducts = saleRepository
+                .findTopProducts(store.getId(), from, to, PageRequest.of(0, TOP_PRODUCTS_LIMIT)).stream()
+                .map(row -> new TopProductResponse(row.productId(), row.productName(), row.quantity(),
+                        row.total().setScale(2, RoundingMode.HALF_UP)))
+                .toList();
+        return new SalesSummaryResponse(from, to, count, totalSold, averageTicket, topProducts);
+    }
+
+    /**
+     * Cancela una venta COMPLETED de la tienda del vendedor y devuelve al inventario las unidades que realmente se
+     * descontaron (movimientos SALE_CANCELLED).
+     */
+    @Transactional
+    public SaleResponse cancelSale(Long sellerId, Long saleId, CancelSaleRequest request) {
+        Store store = storeService.getOwnedActiveStore(sellerId);
+        Sale sale = saleRepository.lockByIdAndStoreId(saleId, store.getId())
+                .orElseThrow(() -> saleNotFound(saleId));
+        if (sale.getStatus() == SaleStatus.CANCELLED) {
+            throw new ConflictException("La venta ya fue cancelada");
+        }
+        if (sale.getStatus() != SaleStatus.COMPLETED) {
+            throw new ConflictException("Solo se pueden cancelar ventas completadas");
+        }
+        String reason = request.reason().trim();
+        User user = userRepository.getReferenceById(sellerId);
+
+        Map<Long, Integer> restock = new LinkedHashMap<>();
+        for (SaleItem item : sale.getItems()) {
+            if (item.getStockDeducted() > 0) {
+                restock.merge(item.getProduct().getId(), item.getStockDeducted(), Integer::sum);
+            }
+        }
+        String movementReason = truncate("Cancelación de venta #" + sale.getSaleNumber() + ": " + reason, 255);
+        for (Product product : inventoryService.lockProducts(store.getId(), restock.keySet())) {
+            inventoryService.applyMovement(product, MovementType.SALE_CANCELLED, restock.get(product.getId()),
+                    movementReason, REFERENCE_SALE, sale.getId(), user);
+        }
+
+        sale.setStatus(SaleStatus.CANCELLED);
+        sale.setCancelReason(reason);
+        sale.setCancelledAt(LocalDateTime.now(ZoneOffset.UTC));
+        sale.setCancelledBy(user);
+        return SaleMapper.toResponse(saleRepository.saveAndFlush(sale));
     }
 
     /**
@@ -314,6 +407,21 @@ public class SaleService {
         if (!shortages.isEmpty()) {
             throw new ConflictException("Stock insuficiente para " + String.join("; ", shortages));
         }
+    }
+
+    private void validateRange(LocalDateTime from, LocalDateTime to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new BadRequestException("La fecha inicial no puede ser posterior a la fecha final");
+        }
+    }
+
+    private PageRequest newestFirst(int page, int size) {
+        return PageRequest.of(page, size,
+                Sort.by(Sort.Direction.DESC, "soldAt").and(Sort.by(Sort.Direction.DESC, "id")));
+    }
+
+    private ResourceNotFoundException saleNotFound(Long saleId) {
+        return new ResourceNotFoundException("No se encontró la venta con id " + saleId);
     }
 
     private void validateClientCreatedAt(LocalDateTime clientCreatedAt, boolean offline, LocalDateTime now) {

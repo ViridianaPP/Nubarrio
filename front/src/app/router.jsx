@@ -6,6 +6,8 @@ import { RequireAuth } from './guards/RequireAuth'
 import { RequireRole } from './guards/RequireRole'
 import { AppShell } from './layouts/AppShell'
 import { AuthLayout } from './layouts/AuthLayout'
+import ForbiddenPage from './pages/ForbiddenPage'
+import NotFoundPage from './pages/NotFoundPage'
 import { RootRedirect } from './pages/RootRedirect'
 import RouteErrorPage from './pages/RouteErrorPage'
 
@@ -55,8 +57,8 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      { path: 'sin-permiso', lazy: page(() => import('./pages/ForbiddenPage')) },
-      { path: '*', lazy: page(() => import('./pages/NotFoundPage')) },
+      { path: 'sin-permiso', element: <ForbiddenPage /> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ])

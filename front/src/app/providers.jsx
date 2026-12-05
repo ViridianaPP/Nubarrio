@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Toaster, toast } from 'sonner'
 import { isSessionActive, useSessionStore } from '../modules/auth'
 import { configureApiAuth } from '../shared/api'
+import { PwaPrompts } from '../shared/components'
 import { useNetworkListeners } from '../shared/hooks/useOnlineStatus'
 
 // Conecta el cliente HTTP con la sesión sin que shared dependa del módulo auth.
@@ -38,6 +39,7 @@ export function AppProviders({ children }) {
   return (
     <>
       {children}
+      <PwaPrompts />
       <Toaster
         position="top-center"
         richColors

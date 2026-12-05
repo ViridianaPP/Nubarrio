@@ -23,7 +23,10 @@ export const router = createBrowserRouter([
         children: [
           {
             element: <AuthLayout />,
-            children: [],
+            children: [
+              { path: 'login', lazy: page(() => import('../modules/auth/pages/LoginPage')) },
+              { path: 'registro', lazy: page(() => import('../modules/auth/pages/RegisterPage')) },
+            ],
           },
         ],
       },

@@ -1,5 +1,7 @@
 package utez.edu.mx.back.order.service;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -8,6 +10,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import utez.edu.mx.back.exception.BadRequestException;
 import utez.edu.mx.back.exception.ConflictException;
+import utez.edu.mx.back.exception.ForbiddenException;
+import utez.edu.mx.back.exception.ResourceNotFoundException;
 import utez.edu.mx.back.inventory.model.InventoryMovement;
 import utez.edu.mx.back.inventory.model.MovementType;
 import utez.edu.mx.back.inventory.service.InventoryService;
@@ -15,6 +19,7 @@ import utez.edu.mx.back.notification.model.NotificationType;
 import utez.edu.mx.back.notification.service.NotificationService;
 import utez.edu.mx.back.order.controller.dto.CreateOrderRequest;
 import utez.edu.mx.back.order.controller.dto.OrderItemRequest;
+import utez.edu.mx.back.order.controller.dto.OrderSyncRequest;
 import utez.edu.mx.back.order.controller.dto.OrderSyncResult;
 import utez.edu.mx.back.order.controller.dto.OrderSyncStatus;
 import utez.edu.mx.back.order.model.DeliveryType;
@@ -32,9 +37,13 @@ import utez.edu.mx.back.user.repository.UserRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -57,6 +66,7 @@ public class OrderCreationService {
     private final NotificationService notificationService;
     private final OrderLifecycle lifecycle;
     private final OrderCodeGenerator codeGenerator;
+    private final Validator validator;
     private final TransactionTemplate orderTransaction;
     private final TransactionTemplate readTransaction;
 
@@ -67,6 +77,7 @@ public class OrderCreationService {
                                 NotificationService notificationService,
                                 OrderLifecycle lifecycle,
                                 OrderCodeGenerator codeGenerator,
+                                Validator validator,
                                 PlatformTransactionManager transactionManager) {
         this.orderRepository = orderRepository;
         this.storeService = storeService;
@@ -75,6 +86,7 @@ public class OrderCreationService {
         this.notificationService = notificationService;
         this.lifecycle = lifecycle;
         this.codeGenerator = codeGenerator;
+        this.validator = validator;
         this.orderTransaction = new TransactionTemplate(transactionManager);
         this.orderTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.readTransaction = new TransactionTemplate(transactionManager);
@@ -96,6 +108,42 @@ public class OrderCreationService {
             // Otra petición registró el mismo clientOrderId en paralelo: se responde como duplicado.
             return readTransaction.execute(status -> findDuplicate(customerId, clientOrderId))
                     .orElseThrow(() -> ex);
+        }
+    }
+
+    /**
+     * Sincroniza un lote de pedidos capturados sin conexión. Cada pedido se procesa en su propia transacción: uno
+     * rechazado o inválido no afecta a los demás.
+     */
+    public List<OrderSyncResult> sync(Long customerId, OrderSyncRequest request) {
+        List<OrderSyncResult> results = new ArrayList<>(request.orders().size());
+        for (CreateOrderRequest order : request.orders()) {
+            results.add(syncOrder(customerId, order));
+        }
+        return results;
+    }
+
+    private OrderSyncResult syncOrder(Long customerId, CreateOrderRequest request) {
+        String clientOrderId = request == null ? null : trimToNull(request.clientOrderId());
+        try {
+            if (request == null) {
+                throw new BadRequestException("El pedido está vacío");
+            }
+            Set<ConstraintViolation<CreateOrderRequest>> violations = validator.validate(request);
+            if (!violations.isEmpty()) {
+                throw new BadRequestException(violations.stream()
+                        .map(ConstraintViolation::getMessage)
+                        .sorted(Comparator.naturalOrder())
+                        .findFirst()
+                        .orElse("El pedido tiene datos inválidos"));
+            }
+            return create(customerId, request);
+        } catch (BadRequestException | ResourceNotFoundException | ConflictException | ForbiddenException ex) {
+            return new OrderSyncResult(clientOrderId, OrderSyncStatus.INVALID, ex.getMessage(), null);
+        } catch (RuntimeException ex) {
+            log.error("Unexpected error syncing order {}", clientOrderId, ex);
+            return new OrderSyncResult(clientOrderId, OrderSyncStatus.INVALID,
+                    "Ocurrió un error interno al procesar el pedido", null);
         }
     }
 

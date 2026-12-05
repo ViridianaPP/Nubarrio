@@ -20,6 +20,7 @@ import utez.edu.mx.back.order.controller.dto.OrderPaymentResult;
 import utez.edu.mx.back.order.controller.dto.OrderQrResponse;
 import utez.edu.mx.back.order.controller.dto.OrderResponse;
 import utez.edu.mx.back.order.controller.dto.OrderSummaryResponse;
+import utez.edu.mx.back.order.controller.dto.OrderSyncRequest;
 import utez.edu.mx.back.order.controller.dto.OrderSyncResult;
 import utez.edu.mx.back.order.controller.dto.OrderSyncStatus;
 import utez.edu.mx.back.order.controller.dto.PaymentRequest;
@@ -30,6 +31,8 @@ import utez.edu.mx.back.order.service.OrderService;
 import utez.edu.mx.back.security.UserPrincipal;
 import utez.edu.mx.back.utils.ApiResponse;
 import utez.edu.mx.back.utils.PageResponse;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -49,6 +52,13 @@ public class OrderController {
             return ApiResponse.ok(result.order(), result.message());
         }
         return ApiResponse.created(result.order(), result.message());
+    }
+
+    @PostMapping("/sync")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ApiResponse<List<OrderSyncResult>> sync(@AuthenticationPrincipal UserPrincipal principal,
+                                                   @Valid @RequestBody OrderSyncRequest request) {
+        return ApiResponse.ok(orderCreationService.sync(principal.getId(), request), "Pedidos sincronizados");
     }
 
     @GetMapping("/my")

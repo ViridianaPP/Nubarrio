@@ -56,6 +56,7 @@ export const router = createBrowserRouter([
                 element: <RequireRole roles={[ROLES.CUSTOMER]} />,
                 children: [{ index: true, lazy: page(() => import('../modules/home/pages/CustomerHomePage')) }],
               },
+              { path: 'perfil', lazy: page(() => import('../modules/profile/pages/ProfilePage')) },
             ],
           },
         ],

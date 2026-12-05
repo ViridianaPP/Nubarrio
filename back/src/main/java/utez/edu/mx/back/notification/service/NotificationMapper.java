@@ -1,7 +1,9 @@
 package utez.edu.mx.back.notification.service;
 
 import utez.edu.mx.back.notification.controller.dto.NotificationResponse;
+import utez.edu.mx.back.notification.controller.dto.PushSubscriptionResponse;
 import utez.edu.mx.back.notification.model.Notification;
+import utez.edu.mx.back.notification.model.PushSubscription;
 
 public final class NotificationMapper {
 
@@ -18,6 +20,15 @@ public final class NotificationMapper {
                 notification.getReferenceId(),
                 notification.isRead(),
                 notification.getCreatedAt()
+        );
+    }
+
+    public static PushSubscriptionResponse toResponse(PushSubscription subscription) {
+        return new PushSubscriptionResponse(
+                subscription.getId(),
+                subscription.getEndpoint(),
+                subscription.getUserAgent(),
+                subscription.getCreatedAt()
         );
     }
 }

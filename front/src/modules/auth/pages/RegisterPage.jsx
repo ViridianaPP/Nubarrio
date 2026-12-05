@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Button, Input } from '../../../shared/components'
 import { useDocumentTitle } from '../../../shared/hooks/useDocumentTitle'
 import { useForm } from '../../../shared/hooks/useForm'
+import { emailConflictHandler } from '../../../shared/utils/notify'
 import { ROLES } from '../../../shared/utils/roles'
 import { emailRules, newPasswordRules, personSchema, rules } from '../../../shared/utils/validators'
 import { AuthCard } from '../components/AuthCard'
@@ -24,7 +25,7 @@ export default function RegisterPage() {
   useDocumentTitle('Crear cuenta')
   const startSession = useSessionStore((state) => state.startSession)
   const redirect = useAuthRedirect()
-  const { values, errors, submitting, setField, handleChange, handleSubmit } = useForm(INITIAL_VALUES, SCHEMA)
+  const { values, errors, submitting, setField, setErrors, handleChange, handleSubmit } = useForm(INITIAL_VALUES, SCHEMA)
 
   const onSubmit = handleSubmit(async (formValues) => {
     const session = await register(formValues)
@@ -33,7 +34,7 @@ export default function RegisterPage() {
       description: formValues.role === ROLES.SELLER ? 'Ya puedes preparar tu tienda.' : 'Ya puedes empezar a pedir.',
     })
     redirect(session.user.role)
-  })
+  }, emailConflictHandler(setErrors))
 
   return (
     <AuthCard

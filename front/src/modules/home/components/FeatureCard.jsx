@@ -8,30 +8,29 @@ export function FeatureCard({ icon: Icon, title, description, to }) {
   const available = Boolean(to)
   const content = (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <span
-          className={cn(
-            'flex size-12 items-center justify-center rounded-2xl',
-            available ? 'bg-brand-700 text-white' : 'bg-cream-dark text-stone-500',
-          )}
-        >
-          <Icon className="size-6" aria-hidden="true" />
-        </span>
-        {available ? (
-          <ArrowRight
-            className="size-5 text-brand-700 transition-transform group-hover:translate-x-1"
-            aria-hidden="true"
-          />
-        ) : (
-          <Badge>Próximamente</Badge>
+      <span
+        className={cn(
+          'flex size-12 shrink-0 items-center justify-center rounded-2xl',
+          available ? 'bg-brand-700 text-white' : 'bg-cream-dark text-stone-500',
         )}
+      >
+        <Icon className="size-6" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 className={cn('font-extrabold sm:text-lg', available ? 'text-stone-900' : 'text-stone-600')}>{title}</h3>
+        <p className="mt-0.5 text-sm text-stone-600">{description}</p>
+        {!available && <Badge className="mt-2.5">Próximamente</Badge>}
       </div>
-      <h3 className={cn('mt-4 text-lg font-extrabold', available ? 'text-stone-900' : 'text-stone-600')}>{title}</h3>
-      <p className="mt-1 text-sm text-stone-600">{description}</p>
+      {available && (
+        <ArrowRight
+          className="mt-1 size-5 shrink-0 text-brand-700 transition-transform group-hover:translate-x-1"
+          aria-hidden="true"
+        />
+      )}
     </>
   )
 
-  const base = 'group block h-full rounded-2xl p-5 ring-1 transition'
+  const base = 'group flex h-full items-start gap-4 rounded-2xl p-4 ring-1 transition sm:p-5'
   if (!available) {
     return <div className={cn(base, 'bg-white/60 ring-stone-900/5')}>{content}</div>
   }
@@ -48,7 +47,7 @@ export function FeatureGrid({ title, children }) {
       <h2 id="feature-grid-title" className="mb-4 text-lg font-extrabold text-stone-900">
         {title}
       </h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">{children}</div>
     </section>
   )
 }

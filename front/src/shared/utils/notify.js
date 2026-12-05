@@ -16,3 +16,15 @@ export function notifyError(error, fallback = 'No fue posible completar la acciÃ
 export function notifySuccess(message) {
   toast.success(message)
 }
+
+/**
+ * Manejador de errores para formularios con correo: un 409 (correo ya registrado)
+ * se muestra en el campo `email`; lo demÃ¡s, como toast.
+ */
+export const emailConflictHandler = (setErrors) => (error) => {
+  if (error?.status === 409) {
+    setErrors((current) => ({ ...current, email: error.message }))
+    return
+  }
+  notifyError(error)
+}

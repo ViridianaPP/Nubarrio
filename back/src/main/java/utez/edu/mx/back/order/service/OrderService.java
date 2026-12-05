@@ -17,7 +17,8 @@ import utez.edu.mx.back.user.repository.UserRepository;
 import utez.edu.mx.back.utils.PageResponse;
 
 /**
- * Consultas y acciones del cliente sobre sus propios pedidos. Un pedido de otro cliente responde 404.
+ * Consultas y acciones del cliente sobre sus propios pedidos (un pedido de otro cliente responde 404) y supervisión
+ * del SUPERADMIN.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,6 +50,13 @@ public class OrderService {
                     : "El código QR no está disponible porque el pedido está '" + order.getStatus().getLabel() + "'");
         }
         return new OrderQrResponse(order.getQrToken(), order.getBackupCode());
+    }
+
+    /** Supervisión del SUPERADMIN: todos los pedidos, filtrables por tienda y estado. Nunca incluye el QR. */
+    @Transactional(readOnly = true)
+    public PageResponse<OrderSummaryResponse> findAll(Long storeId, OrderStatus status, int page, int size) {
+        return PageResponse.from(orderRepository.search(storeId, status, newestFirst(page, size)),
+                OrderMapper::toSummary);
     }
 
     @Transactional

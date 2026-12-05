@@ -61,6 +61,17 @@ public class OrderController {
         return ApiResponse.ok(orderCreationService.sync(principal.getId(), request), "Pedidos sincronizados");
     }
 
+    @GetMapping
+    @PreAuthorize("hasRole('SUPERADMIN')")
+    public ApiResponse<PageResponse<OrderSummaryResponse>> findAll(
+            @RequestParam(required = false) Long storeId,
+            @RequestParam(required = false) OrderStatus status,
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "La página no puede ser negativa") int page,
+            @RequestParam(defaultValue = "10") @Min(value = 1, message = "El tamaño mínimo de página es 1")
+            @Max(value = 100, message = "El tamaño máximo de página es 100") int size) {
+        return ApiResponse.ok(orderService.findAll(storeId, status, page, size), "Pedidos obtenidos correctamente");
+    }
+
     @GetMapping("/my")
     @PreAuthorize("hasRole('CUSTOMER')")
     public ApiResponse<PageResponse<OrderSummaryResponse>> findMine(

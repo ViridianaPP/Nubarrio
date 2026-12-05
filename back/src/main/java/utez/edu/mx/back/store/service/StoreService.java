@@ -9,6 +9,8 @@ import utez.edu.mx.back.exception.BadRequestException;
 import utez.edu.mx.back.exception.ConflictException;
 import utez.edu.mx.back.exception.ForbiddenException;
 import utez.edu.mx.back.exception.ResourceNotFoundException;
+import utez.edu.mx.back.notification.model.NotificationType;
+import utez.edu.mx.back.notification.service.NotificationService;
 import utez.edu.mx.back.store.controller.dto.AdminStoreResponse;
 import utez.edu.mx.back.store.controller.dto.PublicStoreResponse;
 import utez.edu.mx.back.store.controller.dto.StoreRequest;
@@ -29,6 +31,7 @@ public class StoreService {
 
     private final StoreRepository storeRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public StoreResponse createMyStore(Long sellerId, StoreRequest request) {
@@ -94,8 +97,23 @@ public class StoreService {
         } else {
             store.setSuspensionReason(null);
         }
+        StoreStatus previousStatus = store.getStatus();
         store.setStatus(request.status());
-        return StoreMapper.toAdminResponse(storeRepository.saveAndFlush(store));
+        Store saved = storeRepository.saveAndFlush(store);
+        if (previousStatus != saved.getStatus()) {
+            notifyStatusChange(saved);
+        }
+        return StoreMapper.toAdminResponse(saved);
+    }
+
+    private void notifyStatusChange(Store store) {
+        boolean suspended = store.getStatus() == StoreStatus.SUSPENDED;
+        String title = suspended ? "Tu tienda fue suspendida" : "Tu tienda fue reactivada";
+        String message = suspended
+                ? "Motivo: " + store.getSuspensionReason()
+                : "Tu tienda " + store.getName() + " vuelve a estar disponible para los clientes";
+        notificationService.notify(store.getOwner().getId(), NotificationType.STORE_STATUS_CHANGED,
+                title, message, "STORE", store.getId());
     }
 
     @Transactional(readOnly = true)

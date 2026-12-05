@@ -13,6 +13,7 @@ import utez.edu.mx.back.category.repository.CategoryRepository;
 import utez.edu.mx.back.exception.BadRequestException;
 import utez.edu.mx.back.exception.ConflictException;
 import utez.edu.mx.back.exception.ResourceNotFoundException;
+import utez.edu.mx.back.product.repository.ProductRepository;
 import utez.edu.mx.back.utils.PageResponse;
 
 import java.util.List;
@@ -23,6 +24,7 @@ import java.util.Locale;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final ProductRepository productRepository;
 
     @Transactional(readOnly = true)
     public PageResponse<CategoryResponse> findAll(Boolean active, String search, int page, int size) {
@@ -79,7 +81,11 @@ public class CategoryService {
 
     @Transactional
     public void delete(Long id) {
-        categoryRepository.delete(getCategory(id));
+        Category category = getCategory(id);
+        if (productRepository.existsByCategoryId(id)) {
+            throw new ConflictException("No se puede eliminar una categoría con productos asociados");
+        }
+        categoryRepository.delete(category);
         categoryRepository.flush();
     }
 

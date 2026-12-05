@@ -2,6 +2,7 @@ package utez.edu.mx.back.exception;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -147,6 +148,12 @@ public class GlobalExceptionHandler {
     public ApiResponse<Void> handleDataIntegrity(DataIntegrityViolationException ex) {
         log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
         return ApiResponse.error(HttpStatus.CONFLICT, "La operación entra en conflicto con datos existentes");
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ApiResponse<Void> handleOptimisticLocking(OptimisticLockingFailureException ex) {
+        return ApiResponse.error(HttpStatus.CONFLICT,
+                "El registro fue modificado por otra operación. Actualiza la información e intenta de nuevo");
     }
 
     @ExceptionHandler(Exception.class)

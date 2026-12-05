@@ -201,6 +201,8 @@ public class InventoryService {
         InventoryMovement saved = movementRepository.saveAndFlush(movement);
 
         if (previousStock > product.getMinStock() && newStock <= product.getMinStock()) {
+            log.info("Low stock for product {} of store {}: {} (min {})", product.getId(), store.getId(), newStock,
+                    product.getMinStock());
             eventPublisher.publishEvent(new LowStockEvent(store.getId(), store.getOwner().getId(), product.getId(),
                     product.getName(), (int) newStock, product.getMinStock()));
         }

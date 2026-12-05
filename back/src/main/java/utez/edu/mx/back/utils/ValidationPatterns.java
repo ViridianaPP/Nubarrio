@@ -9,6 +9,9 @@ public final class ValidationPatterns {
     public static final String PHONE = "^(\\d{10})?$";
     public static final String PHONE_MESSAGE = "El teléfono debe tener 10 dígitos";
 
+    public static final String BARCODE = "^[A-Za-z0-9-]*$";
+    public static final String BARCODE_MESSAGE = "El código de barras solo puede contener letras, números y guiones";
+
     private ValidationPatterns() {
     }
 }

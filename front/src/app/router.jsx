@@ -41,7 +41,10 @@ export const router = createBrowserRouter([
               {
                 path: 'admin',
                 element: <RequireRole roles={[ROLES.SUPERADMIN]} />,
-                children: [{ index: true, lazy: page(() => import('../modules/home/pages/AdminHomePage')) }],
+                children: [
+                  { index: true, lazy: page(() => import('../modules/home/pages/AdminHomePage')) },
+                  { path: 'usuarios', lazy: page(() => import('../modules/users/pages/UsersPage')) },
+                ],
               },
               {
                 path: 'vendedor',

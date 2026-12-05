@@ -1,0 +1,59 @@
+import { createBrowserRouter } from 'react-router'
+import { LoadingScreen } from '../shared/components'
+import { ROLES } from '../shared/utils/roles'
+import { GuestOnly } from './guards/GuestOnly'
+import { RequireAuth } from './guards/RequireAuth'
+import { RequireRole } from './guards/RequireRole'
+import { AppShell } from './layouts/AppShell'
+import { AuthLayout } from './layouts/AuthLayout'
+import { RootRedirect } from './pages/RootRedirect'
+import RouteErrorPage from './pages/RouteErrorPage'
+
+/** Carga diferida de páginas: cada módulo se descarga cuando se visita. */
+const page = (importer) => async () => ({ Component: (await importer()).default })
+
+export const router = createBrowserRouter([
+  {
+    errorElement: <RouteErrorPage />,
+    hydrateFallbackElement: <LoadingScreen />,
+    children: [
+      { index: true, element: <RootRedirect /> },
+      {
+        element: <GuestOnly />,
+        children: [
+          {
+            element: <AuthLayout />,
+            children: [],
+          },
+        ],
+      },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <AppShell />,
+            children: [
+              {
+                path: 'admin',
+                element: <RequireRole roles={[ROLES.SUPERADMIN]} />,
+                children: [{ index: true, lazy: page(() => import('../modules/home/pages/AdminHomePage')) }],
+              },
+              {
+                path: 'vendedor',
+                element: <RequireRole roles={[ROLES.SELLER]} />,
+                children: [{ index: true, lazy: page(() => import('../modules/home/pages/SellerHomePage')) }],
+              },
+              {
+                path: 'cliente',
+                element: <RequireRole roles={[ROLES.CUSTOMER]} />,
+                children: [{ index: true, lazy: page(() => import('../modules/home/pages/CustomerHomePage')) }],
+              },
+            ],
+          },
+        ],
+      },
+      { path: 'sin-permiso', lazy: page(() => import('./pages/ForbiddenPage')) },
+      { path: '*', lazy: page(() => import('./pages/NotFoundPage')) },
+    ],
+  },
+])

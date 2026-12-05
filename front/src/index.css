@@ -88,3 +88,21 @@
     }
   }
 }
+
+/* Toldo de tiendita: franjas con borde ondulado, detalle de identidad de Nubarrio. */
+@utility awning {
+  height: 1.25rem;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-accent-500) 0 2rem,
+    var(--color-accent-200) 2rem 4rem
+  );
+  mask:
+    linear-gradient(#000 0 0) top / 100% 0.3rem no-repeat,
+    radial-gradient(circle 1rem at 1rem 0.25rem, #000 98%, #0000) 0 0 / 2rem 100% repeat-x;
+}
+
+@keyframes progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}

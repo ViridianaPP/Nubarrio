@@ -19,6 +19,8 @@ export class ApiError extends Error {
 export const OFFLINE_MESSAGE = 'Estás sin conexión. Esta acción necesita internet; inténtalo cuando vuelvas a estar en línea.'
 export const GENERIC_MESSAGE = 'Ocurrió un error inesperado. Intenta de nuevo en un momento.'
 
+const GATEWAY_ERRORS = [502, 503, 504]
+
 /** Convierte cualquier error (axios u otro) en ApiError. */
 export function toApiError(error) {
   if (error instanceof ApiError) return error
@@ -28,7 +30,8 @@ export function toApiError(error) {
   }
 
   const response = error?.response
-  if (!response) {
+  // Sin respuesta, o un proxy que no alcanzó al servidor: se trata como falta de conexión.
+  if (!response || GATEWAY_ERRORS.includes(response.status)) {
     return new ApiError({ message: OFFLINE_MESSAGE, status: 0, offline: true })
   }
 

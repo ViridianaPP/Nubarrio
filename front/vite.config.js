@@ -6,10 +6,15 @@ import { VitePWA } from 'vite-plugin-pwa'
 const THEME_COLOR = '#186256'
 const BACKGROUND_COLOR = '#fbf8f3'
 
+// El navegador ve la API en el mismo origen; se quita Origin para que el CORS del back
+// no rechace puertos que no tiene en su lista (p. ej. el 4173 de preview).
 const apiProxy = {
   '/api': {
     target: 'http://localhost:8080',
     changeOrigin: true,
+    configure: (proxy) => {
+      proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'))
+    },
   },
 }
 

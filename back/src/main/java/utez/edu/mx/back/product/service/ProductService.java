@@ -24,6 +24,8 @@ import utez.edu.mx.back.store.service.StoreService;
 import utez.edu.mx.back.user.repository.UserRepository;
 import utez.edu.mx.back.utils.PageResponse;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -97,7 +99,7 @@ public class ProductService {
                 .barcode(barcode)
                 .name(request.name().trim())
                 .description(trimToNull(request.description()))
-                .price(request.price())
+                .price(normalizePrice(request.price()))
                 .stock(0)
                 .minStock(request.minStock())
                 .imageUrl(trimToNull(request.imageUrl()))
@@ -130,7 +132,7 @@ public class ProductService {
         product.setBarcode(barcode);
         product.setName(request.name().trim());
         product.setDescription(trimToNull(request.description()));
-        product.setPrice(request.price());
+        product.setPrice(normalizePrice(request.price()));
         product.setMinStock(request.minStock());
         product.setImageUrl(trimToNull(request.imageUrl()));
         product.setActive(request.active());
@@ -177,6 +179,10 @@ public class ProductService {
 
     private ResourceNotFoundException productNotFound(Long id) {
         return new ResourceNotFoundException("No se encontró el producto con id " + id);
+    }
+
+    private BigDecimal normalizePrice(BigDecimal price) {
+        return price.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     private String toSearchPattern(String search) {

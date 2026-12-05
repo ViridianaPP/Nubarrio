@@ -20,6 +20,9 @@ import utez.edu.mx.back.inventory.controller.dto.MovementSyncStatus;
 import utez.edu.mx.back.inventory.model.InventoryMovement;
 import utez.edu.mx.back.inventory.model.MovementType;
 import utez.edu.mx.back.inventory.repository.InventoryMovementRepository;
+import utez.edu.mx.back.notification.model.Notification;
+import utez.edu.mx.back.notification.model.NotificationType;
+import utez.edu.mx.back.notification.repository.NotificationRepository;
 import utez.edu.mx.back.product.model.Product;
 import utez.edu.mx.back.product.repository.ProductRepository;
 import utez.edu.mx.back.store.model.Store;
@@ -53,6 +56,8 @@ class InventoryServiceIntegrationTest {
     private ProductRepository productRepository;
     @Autowired
     private InventoryMovementRepository movementRepository;
+    @Autowired
+    private NotificationRepository notificationRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
     @Autowired
@@ -161,6 +166,14 @@ class InventoryServiceIntegrationTest {
         assertThat(event.productId()).isEqualTo(product.getId());
         assertThat(event.stock()).isEqualTo(4);
         assertThat(event.minStock()).isEqualTo(5);
+
+        List<Notification> notifications = notificationRepository
+                .findByRecipientId(seller.getId(), org.springframework.data.domain.Pageable.unpaged()).getContent();
+        assertThat(notifications).hasSize(1);
+        assertThat(notifications.getFirst().getType()).isEqualTo(NotificationType.LOW_STOCK);
+        assertThat(notifications.getFirst().getReferenceType()).isEqualTo("PRODUCT");
+        assertThat(notifications.getFirst().getReferenceId()).isEqualTo(product.getId());
+        assertThat(notifications.getFirst().getMessage()).contains("tiene 4 unidades (mínimo 5)");
     }
 
     @Test

@@ -21,14 +21,14 @@ export function UserFilters({ search, role, active, onSearchChange, onRoleChange
       <div className="grid grid-cols-2 gap-3 sm:contents">
         <Select
           aria-label="Filtrar por rol"
-          placeholder="Todos los roles"
+          placeholder="Rol: todos"
           options={ROLE_OPTIONS}
           value={role}
           onChange={(event) => onRoleChange(event.target.value)}
         />
         <Select
           aria-label="Filtrar por estado"
-          placeholder="Todos los estados"
+          placeholder="Estado: todos"
           options={STATUS_OPTIONS}
           value={active}
           onChange={(event) => onActiveChange(event.target.value)}

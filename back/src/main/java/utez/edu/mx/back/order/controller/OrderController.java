@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,13 +16,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import utez.edu.mx.back.order.controller.dto.CancelOrderRequest;
 import utez.edu.mx.back.order.controller.dto.CreateOrderRequest;
+import utez.edu.mx.back.order.controller.dto.OrderPaymentResult;
 import utez.edu.mx.back.order.controller.dto.OrderQrResponse;
 import utez.edu.mx.back.order.controller.dto.OrderResponse;
 import utez.edu.mx.back.order.controller.dto.OrderSummaryResponse;
 import utez.edu.mx.back.order.controller.dto.OrderSyncResult;
 import utez.edu.mx.back.order.controller.dto.OrderSyncStatus;
+import utez.edu.mx.back.order.controller.dto.PaymentRequest;
 import utez.edu.mx.back.order.model.OrderStatus;
 import utez.edu.mx.back.order.service.OrderCreationService;
+import utez.edu.mx.back.order.service.OrderPaymentService;
 import utez.edu.mx.back.order.service.OrderService;
 import utez.edu.mx.back.security.UserPrincipal;
 import utez.edu.mx.back.utils.ApiResponse;
@@ -34,6 +38,7 @@ public class OrderController {
 
     private final OrderCreationService orderCreationService;
     private final OrderService orderService;
+    private final OrderPaymentService orderPaymentService;
 
     @PostMapping
     @PreAuthorize("hasRole('CUSTOMER')")
@@ -79,5 +84,18 @@ public class OrderController {
                                              @Valid @RequestBody(required = false) CancelOrderRequest request) {
         return ApiResponse.ok(orderService.cancelMine(principal.getId(), id, request == null ? null : request.reason()),
                 "Pedido cancelado correctamente");
+    }
+
+    @PostMapping("/{id}/payments")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ApiResponse<OrderResponse> pay(@AuthenticationPrincipal UserPrincipal principal,
+                                          @PathVariable Long id,
+                                          @Valid @RequestBody PaymentRequest request) {
+        OrderPaymentResult result = orderPaymentService.pay(principal.getId(), id, request);
+        if (!result.approved()) {
+            // 402: el pago se registró como rechazado; el pedido sigue pendiente y puede reintentarse
+            return ApiResponse.error(HttpStatus.PAYMENT_REQUIRED, result.message(), result.order());
+        }
+        return ApiResponse.ok(result.order(), result.message());
     }
 }

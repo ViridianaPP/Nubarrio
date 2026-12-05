@@ -9,10 +9,12 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import utez.edu.mx.back.order.controller.dto.DeliveryCodeRequest;
 import utez.edu.mx.back.order.controller.dto.OrderResponse;
 import utez.edu.mx.back.order.controller.dto.OrderSummaryResponse;
 import utez.edu.mx.back.order.controller.dto.UpdateOrderStatusRequest;
@@ -55,5 +57,21 @@ public class StoreOrderController {
                                                    @Valid @RequestBody UpdateOrderStatusRequest request) {
         return ApiResponse.ok(storeOrderService.updateStatus(principal.getId(), id, request),
                 "Estado del pedido actualizado correctamente");
+    }
+
+    @PostMapping("/delivery/preview")
+    @PreAuthorize("hasRole('SELLER')")
+    public ApiResponse<OrderResponse> previewDelivery(@AuthenticationPrincipal UserPrincipal principal,
+                                                      @Valid @RequestBody DeliveryCodeRequest request) {
+        return ApiResponse.ok(storeOrderService.previewDelivery(principal.getId(), request),
+                "Pedido listo para entregarse");
+    }
+
+    @PostMapping("/delivery")
+    @PreAuthorize("hasRole('SELLER')")
+    public ApiResponse<OrderResponse> confirmDelivery(@AuthenticationPrincipal UserPrincipal principal,
+                                                      @Valid @RequestBody DeliveryCodeRequest request) {
+        return ApiResponse.ok(storeOrderService.confirmDelivery(principal.getId(), request),
+                "Pedido entregado correctamente");
     }
 }

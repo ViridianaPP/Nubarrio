@@ -4,6 +4,7 @@ import {
   Package,
   PackageCheck,
   ReceiptText,
+  ScanBarcode,
   ShoppingCart,
   Store,
   Tags,
@@ -18,6 +19,7 @@ import { ROLES } from '../shared/utils/roles'
  * Navegación principal por rol. Los siguientes módulos (tiendas, categorías,
  * productos, pedidos…) agregan aquí sus entradas.
  * `badge` (opcional): componente que se pinta junto a la entrada, p. ej. la cantidad del carrito.
+ * `highlight` (opcional): acceso principal del rol (p. ej. el punto de venta); se resalta en la barra inferior.
  */
 const NAVIGATION_BY_ROLE = {
   [ROLES.SUPERADMIN]: [
@@ -29,6 +31,7 @@ const NAVIGATION_BY_ROLE = {
   ],
   [ROLES.SELLER]: [
     { to: '/vendedor', label: 'Inicio', icon: LayoutDashboard, end: true },
+    { to: '/vendedor/vender', label: 'Vender', icon: ScanBarcode, highlight: true },
     { to: '/vendedor/pedidos', label: 'Pedidos', icon: PackageCheck, badge: SellerOrdersBadge },
     { to: '/vendedor/productos', label: 'Productos', icon: Package },
     { to: '/vendedor/inventario', label: 'Inventario', icon: ClipboardList },

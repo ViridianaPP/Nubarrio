@@ -10,6 +10,14 @@ const dateTimeFormatter = new Intl.DateTimeFormat(LOCALE, {
   minute: '2-digit',
 })
 
+const numberFormatter = new Intl.NumberFormat(LOCALE)
+
+/** 12345 -> "12,345" */
+export function formatNumber(value) {
+  const amount = Number(value)
+  return Number.isFinite(amount) ? numberFormatter.format(amount) : '—'
+}
+
 /** 1234.5 -> "$1,234.50" */
 export function formatCurrency(value) {
   const amount = Number(value)

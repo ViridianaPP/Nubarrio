@@ -192,7 +192,7 @@ function PosView() {
 
       <CacheNotice syncedAt={syncedAt} syncing={syncing} onRefresh={() => refresh()} />
 
-      <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(19rem,23rem)] md:items-start">
+      <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23rem] md:items-start">
         <div className="min-w-0 space-y-5">
           <ProductSearch
             inputRef={searchRef}

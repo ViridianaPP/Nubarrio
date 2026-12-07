@@ -231,7 +231,7 @@ function SalesView() {
           </div>
 
           {sales.error && !sales.data ? (
-            <ErrorState error={sales.error} onRetry={sales.reload} />
+            <ErrorState error={sales.error} onRetry={sales.reload} className="py-8" />
           ) : !sales.data ? (
             <div className="space-y-3 px-4 pb-6 sm:px-6" aria-label="Cargando ventas">
               {Array.from({ length: 5 }, (_, index) => (

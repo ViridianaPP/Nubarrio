@@ -24,7 +24,7 @@ export function QuickProducts({ products, byId, stockOf, onAdd }) {
         {hasFrequent && <Star className="size-4 text-accent-600" aria-hidden="true" />}
         {hasFrequent ? 'Más vendidos' : 'Productos'}
       </h2>
-      <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3">
         {items.map((product) => (
           <li key={product.id}>
             <button
@@ -33,7 +33,8 @@ export function QuickProducts({ products, byId, stockOf, onAdd }) {
               aria-label={`Agregar ${product.name}, ${formatCurrency(product.price)}`}
               className="flex h-full min-h-20 w-full cursor-pointer items-center gap-2.5 rounded-2xl bg-white p-2.5 text-left shadow-card ring-1 ring-stone-900/5 transition hover:ring-brand-300 active:scale-[0.98]"
             >
-              <ProductThumb product={product} className="size-11" />
+              {/* En tablet la columna es angosta: se prioriza el nombre sobre la foto. */}
+              <ProductThumb product={product} className="size-11 md:hidden xl:flex" />
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 text-sm leading-tight font-bold text-stone-900">{product.name}</span>
                 <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2">

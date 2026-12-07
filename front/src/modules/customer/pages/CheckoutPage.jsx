@@ -2,11 +2,12 @@ import { ArrowLeft, Banknote, Bike, CreditCard, LocateFixed, MapPin, ShoppingBag
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
-import { Alert, Button, Card, EmptyState, Field, Input, LoadingScreen, PageHeader, Skeleton } from '../../../shared/components'
+import { AddressLookupStatus, Alert, Button, Card, EmptyState, Field, Input, LoadingScreen, PageHeader, Skeleton } from '../../../shared/components'
 import { buttonClasses, controlClasses } from '../../../shared/components/styles'
 import { useDocumentTitle } from '../../../shared/hooks/useDocumentTitle'
 import { useOnlineStatus } from '../../../shared/hooks/useOnlineStatus'
 import { useQuery } from '../../../shared/hooks/useQuery'
+import { useReverseGeocode } from '../../../shared/hooks/useReverseGeocode'
 import { cn } from '../../../shared/utils/cn'
 import { formatCurrency } from '../../../shared/utils/format'
 import { notifyError } from '../../../shared/utils/notify'
@@ -101,18 +102,23 @@ export default function CheckoutPage() {
     })
   }, [])
 
+  const setDeliveryAddress = useCallback((text) => setField('deliveryAddress', text), [setField])
+  const geocoder = useReverseGeocode({ value: values.deliveryAddress, onChange: setDeliveryAddress })
+  const { lookup: lookupAddress } = geocoder
+
   const changeLocation = useCallback(
-    (point) => {
+    (point, { immediate = false } = {}) => {
       setLocation(point)
       setErrors((current) => (current.location ? { ...current, location: undefined } : current))
+      lookupAddress(point, { immediate })
     },
-    [],
+    [lookupAddress],
   )
 
   const locateMe = async () => {
     setLocating(true)
     try {
-      changeLocation(await getCurrentPosition())
+      changeLocation(await getCurrentPosition(), { immediate: true })
       setFocusKey((key) => key + 1)
     } catch (geoError) {
       toast.error(geoError.message)
@@ -367,6 +373,12 @@ export default function CheckoutPage() {
                   onChange={(event) => setField('deliveryAddress', event.target.value)}
                   error={errors.deliveryAddress}
                   maxLength={255}
+                />
+                <AddressLookupStatus
+                  loading={geocoder.loading}
+                  suggestion={geocoder.suggestion}
+                  onApply={geocoder.applySuggestion}
+                  autofilled={geocoder.autofilled}
                 />
                 <ReferencePhotoInput
                   value={values.deliveryReferencePhotoUrl}

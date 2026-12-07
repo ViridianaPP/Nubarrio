@@ -31,9 +31,15 @@ RUN addgroup -S nubarrio && adduser -S -G nubarrio -h /app nubarrio \
 WORKDIR /app
 COPY --from=build --chown=nubarrio:nubarrio /src/app.jar /app/app.jar
 
-# Memoria acotada para convivir con los demás proyectos de la instancia (guía, sección 5).
+# Memoria acotada para que quepan los 6 backs de la instancia (guía, sección 5).
+# - JAVA_OPTS: heap y GC; es lo que se ajusta desde el .env (valor de la guía).
+# - JAVA_OPTS_BASE: topes de la memoria fuera del heap, fijos en la imagen. Van antes que
+#   JAVA_OPTS, así que cualquier opción repetida en JAVA_OPTS gana.
+# Medido: ~300-340 MB de RSS (heap ~125 MB + ~210 MB fuera del heap); con el heap lleno
+# (256 MB) rondaría 470 MB, por eso el compose le pone mem_limit de 480 MB.
 ENV UPLOAD_DIR=/app/uploads \
-    JAVA_OPTS="-Xms128m -Xmx384m -Xss512k -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=64m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
+    JAVA_OPTS_BASE="-Xss512k -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=32m -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom" \
+    JAVA_OPTS="-Xmx256m -XX:+UseSerialGC"
 
 USER nubarrio
 VOLUME ["/app/uploads"]
@@ -43,4 +49,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=5 \
     CMD wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '"UP"' || exit 1
 
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS_BASE $JAVA_OPTS -jar /app/app.jar"]

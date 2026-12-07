@@ -77,6 +77,8 @@ export const router = createBrowserRouter([
                   { index: true, lazy: page(() => import('../modules/customer/pages/StoresPage')) },
                   { path: 'tiendas/:storeId', lazy: page(() => import('../modules/customer/pages/StoreCatalogPage')) },
                   { path: 'carrito', lazy: page(() => import('../modules/customer/pages/CartPage')) },
+                  { path: 'checkout/:storeId', lazy: page(() => import('../modules/customer/pages/CheckoutPage')) },
+                  { path: 'pedidos/:orderId/pagar', lazy: page(() => import('../modules/customer/pages/PaymentPage')) },
                 ],
               },
               { path: 'perfil', lazy: page(() => import('../modules/profile/pages/ProfilePage')) },

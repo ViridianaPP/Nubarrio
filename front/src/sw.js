@@ -11,16 +11,34 @@ import { CacheFirst, NetworkFirst } from 'workbox-strategies'
  * públicos, y actualización bajo demanda ("prompt"). Además recibe las notificaciones Web Push.
  */
 
+// --- Rutas según dónde se publique la app ("/" en local, "/nubarrio/" en la EC2) ---
+// El scope del service worker es la base de la app; la API es VITE_API_URL (p. ej. /nubarrio/api).
+const SCOPE = self.registration.scope
+const API = new URL(`${(import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')}/`, SCOPE)
+const API_PATH = API.pathname
+const FILES_PATH = `${API_PATH}public/files/`
+const PUBLIC_API_PATH = `${API_PATH}public/`
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const isApi = (url, path) => url.origin === API.origin && url.pathname.startsWith(path)
+
+/** Ruta de la app ("/notificaciones/abrir?...") -> URL absoluta dentro del scope. */
+const appUrl = (route) => new URL(String(route).replace(/^\/+/, ''), SCOPE).href
+
 // --- Precarga del shell (HTML, JS, CSS, íconos y fuente) ---
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
 // Toda navegación responde con index.html (la SPA resuelve la ruta), salvo la API.
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }))
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL(appUrl('index.html')), {
+    denylist: [new RegExp(`^${escapeRegExp(API_PATH)}`)],
+  }),
+)
 
 // Imágenes subidas (logos, productos): casi no cambian.
 registerRoute(
-  ({ url, request }) => request.method === 'GET' && url.pathname.startsWith('/api/public/files/'),
+  ({ url, request }) => request.method === 'GET' && isApi(url, FILES_PATH),
   new CacheFirst({
     cacheName: 'nubarrio-files',
     plugins: [
@@ -32,7 +50,7 @@ registerRoute(
 
 // Datos públicos (tiendas, catálogo): red primero y caché como respaldo sin conexión.
 registerRoute(
-  ({ url, request }) => request.method === 'GET' && url.pathname.startsWith('/api/public/'),
+  ({ url, request }) => request.method === 'GET' && isApi(url, PUBLIC_API_PATH),
   new NetworkFirst({
     cacheName: 'nubarrio-public-api',
     networkTimeoutSeconds: 5,
@@ -49,14 +67,15 @@ self.addEventListener('message', (event) => {
 })
 
 // --- Web Push ---
-const ICON = '/icons/pwa-192x192.png'
-const BADGE = '/icons/pwa-64x64.png'
+const ICON = appUrl('icons/pwa-192x192.png')
+const BADGE = appUrl('icons/pwa-64x64.png')
 
 /**
  * La app resuelve el destino según el rol (pedido del cliente o del vendedor, producto, tienda…):
  * el service worker solo abre la ruta de redirección con los datos de la notificación.
+ * Devuelve la ruta del router (sin la base); appUrl() la convierte en URL dentro del scope.
  */
-function targetUrl(data) {
+function targetRoute(data) {
   const params = new URLSearchParams()
   if (data.notificationId) params.set('id', data.notificationId)
   if (data.type) params.set('tipo', data.type)
@@ -81,6 +100,7 @@ async function broadcast(message) {
 
 self.addEventListener('push', (event) => {
   const data = readPayload(event)
+  const route = targetRoute(data)
   const title = data.title || 'Nubarrio'
   event.waitUntil(
     Promise.all([
@@ -91,7 +111,7 @@ self.addEventListener('push', (event) => {
         lang: 'es-MX',
         // Una notificación por aviso del servidor; si llega dos veces se reemplaza.
         tag: data.notificationId ? `nubarrio-${data.notificationId}` : undefined,
-        data: { ...data, url: targetUrl(data) },
+        data: { ...data, route, url: appUrl(route) },
       }),
       // Las pestañas abiertas actualizan la campana sin esperar al siguiente sondeo.
       broadcast({ type: 'NOTIFICATION_RECEIVED', payload: data }),
@@ -101,15 +121,20 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = new URL(event.notification.data?.url || '/', self.location.origin).href
+  // `route` es la ruta del router; las notificaciones de versiones anteriores solo traen `url`
+  // con la ruta sin base ("/notificaciones/abrir?...").
+  const data = event.notification.data ?? {}
+  const route = data.route ?? (typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/')
+  const url = appUrl(route)
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      const sameOrigin = windows.filter((client) => new URL(client.url).origin === self.location.origin)
-      const client = sameOrigin.find((item) => item.focused) ?? sameOrigin[0]
+      // Solo ventanas de esta app: en el mismo dominio viven otros proyectos (/otro-proyecto/...).
+      const appWindows = windows.filter((client) => client.url.startsWith(SCOPE))
+      const client = appWindows.find((item) => item.focused) ?? appWindows[0]
       if (client) {
-        // Navega dentro de la app abierta (sin recargar) y la enfoca.
-        client.postMessage({ type: 'NOTIFICATION_CLICK', url: new URL(url).pathname + new URL(url).search })
+        // Navega dentro de la app abierta (sin recargar) y la enfoca; el router agrega la base.
+        client.postMessage({ type: 'NOTIFICATION_CLICK', url: route })
         return client.focus()
       }
       return self.clients.openWindow(url)

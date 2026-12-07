@@ -65,6 +65,7 @@ export const router = createBrowserRouter([
                         path: 'productos/:productId/editar',
                         lazy: page(() => import('../modules/seller/pages/ProductFormPage')),
                       },
+                      { path: 'inventario', lazy: page(() => import('../modules/seller/pages/InventoryPage')) },
                     ],
                   },
                 ],

@@ -16,6 +16,7 @@ const NAVIGATION_BY_ROLE = {
   [ROLES.SELLER]: [
     { to: '/vendedor', label: 'Inicio', icon: LayoutDashboard, end: true },
     { to: '/vendedor/productos', label: 'Productos', icon: Package },
+    { to: '/vendedor/inventario', label: 'Inventario', icon: ClipboardList },
     { to: '/vendedor/tienda', label: 'Mi tienda', icon: Store },
   ],
   [ROLES.CUSTOMER]: [{ to: '/cliente', label: 'Inicio', icon: House, end: true }],

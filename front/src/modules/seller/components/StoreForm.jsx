@@ -1,9 +1,10 @@
 import { Clock, LocateFixed, MapPin, Phone } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
-import { Alert, Button, Card, ImageUpload, Input } from '../../../shared/components'
+import { AddressLookupStatus, Alert, Button, Card, ImageUpload, Input } from '../../../shared/components'
 import { useForm } from '../../../shared/hooks/useForm'
 import { useOnlineStatus } from '../../../shared/hooks/useOnlineStatus'
+import { useReverseGeocode } from '../../../shared/hooks/useReverseGeocode'
 import { notifySuccess } from '../../../shared/utils/notify'
 import { rules } from '../../../shared/utils/validators'
 import { createMyStore, updateMyStore } from '../services/storeService'
@@ -44,6 +45,10 @@ const SCHEMA = {
   ],
 }
 
+/** Coordenada completa y dentro de rango (no a medio escribir, como "18." o "-"). */
+const isCoordinate = (value, limit) =>
+  /^-?\d{1,3}\.\d{4,}$/.test(String(value)) && Math.abs(Number(value)) <= limit
+
 const toFormValues = (store) => ({
   name: store?.name ?? '',
   description: store?.description ?? '',
@@ -71,6 +76,8 @@ export function StoreForm({ store, onSaved, onCancel }) {
   const [uploading, setUploading] = useState(false)
   const [locating, setLocating] = useState(false)
   const { values, errors, submitting, setField, handleChange, handleSubmit } = useForm(toFormValues(store), SCHEMA)
+  const setAddress = useCallback((text) => setField('address', text), [setField])
+  const geocoder = useReverseGeocode({ value: values.address, onChange: setAddress })
 
   const onSubmit = handleSubmit(async (formValues) => {
     const { data, message } = isEdit ? await updateMyStore(formValues) : await createMyStore(formValues)
@@ -88,6 +95,7 @@ export function StoreForm({ store, onSaved, onCancel }) {
       ({ coords }) => {
         setField('latitude', coords.latitude.toFixed(6))
         setField('longitude', coords.longitude.toFixed(6))
+        geocoder.lookup({ lat: coords.latitude, lng: coords.longitude }, { immediate: true })
         setLocating(false)
         toast.success('Ubicación agregada', { description: `Precisión aproximada: ${Math.round(coords.accuracy)} m` })
       },
@@ -102,6 +110,15 @@ export function StoreForm({ store, onSaved, onCancel }) {
   const numericSetter = (name, pattern) => (event) => {
     const next = event.target.value.replace(',', '.')
     if (next === '' || pattern.test(next)) setField(name, next)
+  }
+
+  // Al escribir coordenadas válidas, busca la dirección cuando dejan de cambiar.
+  const coordinateSetter = (name, pattern) => (event) => {
+    numericSetter(name, pattern)(event)
+    const next = { latitude: values.latitude, longitude: values.longitude, [name]: event.target.value.replace(',', '.') }
+    const complete = isCoordinate(next.latitude, 90) && isCoordinate(next.longitude, 180)
+    // Con un par incompleto (a medio escribir) se cancela la búsqueda pendiente.
+    geocoder.lookup(complete ? { lat: Number(next.latitude), lng: Number(next.longitude) } : null)
   }
 
   return (
@@ -179,6 +196,12 @@ export function StoreForm({ store, onSaved, onCancel }) {
             placeholder="Calle, número, colonia y municipio"
             required
           />
+          <AddressLookupStatus
+            loading={geocoder.loading}
+            suggestion={geocoder.suggestion}
+            onApply={geocoder.applySuggestion}
+            autofilled={geocoder.autofilled}
+          />
           <div className="rounded-2xl bg-cream p-4 ring-1 ring-stone-900/5">
             <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-stone-600">
@@ -195,7 +218,7 @@ export function StoreForm({ store, onSaved, onCancel }) {
                 inputMode="decimal"
                 placeholder="18.850000"
                 value={values.latitude}
-                onChange={numericSetter('latitude', /^-?\d{0,2}(\.\d{0,8})?$/)}
+                onChange={coordinateSetter('latitude', /^-?\d{0,2}(\.\d{0,8})?$/)}
                 error={errors.latitude}
               />
               <Input
@@ -204,7 +227,7 @@ export function StoreForm({ store, onSaved, onCancel }) {
                 inputMode="decimal"
                 placeholder="-99.200000"
                 value={values.longitude}
-                onChange={numericSetter('longitude', /^-?\d{0,3}(\.\d{0,8})?$/)}
+                onChange={coordinateSetter('longitude', /^-?\d{0,3}(\.\d{0,8})?$/)}
                 error={errors.longitude}
               />
             </div>

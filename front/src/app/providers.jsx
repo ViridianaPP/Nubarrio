@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Toaster, toast } from 'sonner'
 import { isSessionActive, useSessionStore } from '../modules/auth'
+import { registerCustomerDataCleanup } from '../modules/customer/cleanup'
 import { configureApiAuth } from '../shared/api'
 import { PwaPrompts } from '../shared/components'
 import { useNetworkListeners } from '../shared/hooks/useOnlineStatus'
@@ -14,6 +15,9 @@ configureApiAuth({
     toast.info('Tu sesión terminó', { id: 'session-expired', description: 'Vuelve a iniciar sesión para continuar.' })
   },
 })
+
+// Borra carritos y pedidos guardados del cliente al cerrar sesión.
+registerCustomerDataCleanup()
 
 /** Cierra la sesión cuando vence el token, aunque la app siga abierta. */
 function useSessionExpiry() {

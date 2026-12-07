@@ -1,9 +1,21 @@
-import { ClipboardList, House, LayoutDashboard, Package, Store, Tags, UserRound, Users } from 'lucide-react'
+import {
+  ClipboardList,
+  LayoutDashboard,
+  Package,
+  ReceiptText,
+  ShoppingCart,
+  Store,
+  Tags,
+  UserRound,
+  Users,
+} from 'lucide-react'
+import { CartNavBadge } from '../modules/customer/components/CartNavBadge'
 import { ROLES } from '../shared/utils/roles'
 
 /**
  * Navegación principal por rol. Los siguientes módulos (tiendas, categorías,
  * productos, pedidos…) agregan aquí sus entradas.
+ * `badge` (opcional): componente que se pinta junto a la entrada, p. ej. la cantidad del carrito.
  */
 const NAVIGATION_BY_ROLE = {
   [ROLES.SUPERADMIN]: [
@@ -19,7 +31,11 @@ const NAVIGATION_BY_ROLE = {
     { to: '/vendedor/inventario', label: 'Inventario', icon: ClipboardList },
     { to: '/vendedor/tienda', label: 'Mi tienda', icon: Store },
   ],
-  [ROLES.CUSTOMER]: [{ to: '/cliente', label: 'Inicio', icon: House, end: true }],
+  [ROLES.CUSTOMER]: [
+    { to: '/cliente', label: 'Tiendas', icon: Store, end: true },
+    { to: '/cliente/carrito', label: 'Carrito', icon: ShoppingCart, badge: CartNavBadge },
+    { to: '/cliente/pedidos', label: 'Mis pedidos', icon: ReceiptText },
+  ],
 }
 
 const PROFILE_ITEM = { to: '/perfil', label: 'Perfil', icon: UserRound }

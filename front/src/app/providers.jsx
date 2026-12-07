@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Toaster, toast } from 'sonner'
 import { isSessionActive, useSessionStore } from '../modules/auth'
 import { registerCustomerDataCleanup } from '../modules/customer/cleanup'
+import { registerPushCleanup } from '../modules/notifications'
 import { configureApiAuth } from '../shared/api'
 import { PwaPrompts } from '../shared/components'
 import { useNetworkListeners } from '../shared/hooks/useOnlineStatus'
@@ -18,6 +19,9 @@ configureApiAuth({
 
 // Borra carritos y pedidos guardados del cliente al cerrar sesión.
 registerCustomerDataCleanup()
+
+// Quita la suscripción push del dispositivo al cerrar sesión.
+registerPushCleanup()
 
 /** Cierra la sesión cuando vence el token, aunque la app siga abierta. */
 function useSessionExpiry() {

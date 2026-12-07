@@ -85,6 +85,11 @@ export const router = createBrowserRouter([
                 ],
               },
               { path: 'perfil', lazy: page(() => import('../modules/profile/pages/ProfilePage')) },
+              { path: 'notificaciones', lazy: page(() => import('../modules/notifications/pages/NotificationsPage')) },
+              {
+                path: 'notificaciones/abrir',
+                lazy: page(() => import('../modules/notifications/pages/OpenNotificationPage')),
+              },
             ],
           },
         ],

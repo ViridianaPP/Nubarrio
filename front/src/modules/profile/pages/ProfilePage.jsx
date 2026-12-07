@@ -7,6 +7,7 @@ import { useQuery } from '../../../shared/hooks/useQuery'
 import { formatDate, fullName } from '../../../shared/utils/format'
 import { ROLE_LABELS } from '../../../shared/utils/roles'
 import { selectUser, useSessionStore } from '../../auth'
+import { PushSettings } from '../../notifications/components/PushSettings'
 import { PasswordForm } from '../components/PasswordForm'
 import { ProfileForm } from '../components/ProfileForm'
 import { getProfile } from '../services/profileService'
@@ -56,6 +57,7 @@ export default function ProfilePage() {
         <div className="space-y-6">
           <ProfileForm key={`${user.id}-${user.updatedAt}`} user={user} />
           <PasswordForm />
+          <PushSettings />
         </div>
       </div>
     </>

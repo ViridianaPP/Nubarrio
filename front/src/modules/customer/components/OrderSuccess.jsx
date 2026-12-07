@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Card } from '../../../shared/components'
 import { buttonClasses } from '../../../shared/components/styles'
 import { formatCurrency } from '../../../shared/utils/format'
-import { DELIVERY_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '../utils/orderLabels'
+import { DELIVERY_TYPE_LABELS, PAYMENT_METHOD_LABELS } from '../../../shared/utils/orders'
 
 /** Pantalla de éxito tras confirmar un pedido (efectivo o pago aprobado). */
 export function OrderSuccess({ order, title = '¡Pedido confirmado!' }) {

@@ -1,17 +1,35 @@
 import { Bike, ChevronRight, QrCode, ReceiptText, SearchX, ShoppingBag } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Alert, Button, Card, EmptyState, ErrorState, PageHeader, Pagination, Select, Skeleton } from '../../../shared/components'
+import {
+  Alert,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  OrderStatusBadge,
+  PageHeader,
+  Pagination,
+  Select,
+  Skeleton,
+} from '../../../shared/components'
 import { buttonClasses } from '../../../shared/components/styles'
 import { useDocumentTitle } from '../../../shared/hooks/useDocumentTitle'
 import { useOnlineStatus } from '../../../shared/hooks/useOnlineStatus'
 import { useQuery } from '../../../shared/hooks/useQuery'
 import { formatCurrency, formatDateTime } from '../../../shared/utils/format'
+import { onSyncComplete } from '../../../shared/sync'
+import { selectUser, useSessionStore } from '../../auth'
 import { CachedDataNotice } from '../components/CachedDataNotice'
-import { OrderStatusBadge } from '../components/OrderBadges'
+import { PendingOrders } from '../components/PendingOrders'
 import { useAutoRefresh } from '../hooks/useAutoRefresh'
 import { listMyOrders, prefetchActiveOrders } from '../services/orderService'
-import { DELIVERY_TYPE_LABELS, isQrStatus, needsPayment, ORDER_STATUS_OPTIONS } from '../utils/orderLabels'
+import {
+  CUSTOMER_ORDER_STATUS_OPTIONS,
+  DELIVERY_TYPE_LABELS,
+  isQrStatus,
+  needsPayment,
+} from '../../../shared/utils/orders'
 
 const PAGE_SIZE = 10
 
@@ -25,6 +43,9 @@ export default function OrdersPage() {
   const queryParams = useMemo(() => ({ page, size: PAGE_SIZE, status }), [page, status])
   const { data, error, loading, reload } = useQuery(listMyOrders, queryParams)
   useAutoRefresh(reload, { intervalMs: 60000 })
+  const userId = useSessionStore(selectUser)?.id ?? null
+  // Al sincronizarse un pedido hecho sin conexión aparece en la lista del servidor.
+  useEffect(() => onSyncComplete(({ synced, rejected }) => (synced || rejected) && reload()), [reload])
 
   // Guarda el detalle y el QR de los pedidos en curso para enseñarlos sin conexión.
   useEffect(() => {
@@ -47,11 +68,13 @@ export default function OrdersPage() {
     <>
       <PageHeader eyebrow="Tus compras" title="Mis pedidos" description="Sigue tus pedidos y muestra tu QR al recibirlos." />
 
+      <PendingOrders userId={userId} />
+
       <div className="mb-4 sm:max-w-xs">
         <Select
           label="Filtrar por estado"
           placeholder="Todos los pedidos"
-          options={ORDER_STATUS_OPTIONS}
+          options={CUSTOMER_ORDER_STATUS_OPTIONS}
           value={status}
           onChange={(event) => updateParams({ estado: event.target.value, pagina: null })}
         />
@@ -135,7 +158,7 @@ function OrderCard({ order }) {
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-extrabold text-stone-900">{order.storeName}</span>
-            <OrderStatusBadge status={order.status} />
+            <OrderStatusBadge status={order.status} paymentMethod={order.paymentMethod} />
           </span>
           <span className="mt-0.5 block text-sm text-stone-600">
             Pedido #{order.id} · {formatDateTime(order.createdAt)}

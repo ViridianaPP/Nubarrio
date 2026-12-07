@@ -2,6 +2,7 @@ import { Ellipsis, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { matchPath, NavLink, Outlet, useLocation, useNavigation } from 'react-router'
 import { selectUser, useSessionStore } from '../../modules/auth'
+import { NotificationBell, useNotificationsWatcher } from '../../modules/notifications'
 import { Avatar, Badge, IconButton, Logo, Modal, OfflineBanner } from '../../shared/components'
 import { cn } from '../../shared/utils/cn'
 import { fullName } from '../../shared/utils/format'
@@ -16,6 +17,7 @@ export function AppShell() {
   const user = useSessionStore(selectUser)
   const endSession = useSessionStore((state) => state.endSession)
   const items = navigationFor(user?.role)
+  useNotificationsWatcher(Boolean(user))
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[18rem_minmax(0,1fr)]">
@@ -35,7 +37,10 @@ export function AppShell() {
           <header className="border-b border-stone-900/5 bg-cream/90 backdrop-blur lg:hidden">
             <div className="flex h-16 items-center justify-between gap-3 px-4">
               <Logo markClassName="size-9" />
-              <IconButton icon={LogOut} label="Cerrar sesión" onClick={endSession} />
+              <div className="flex items-center gap-1">
+                <NotificationBell />
+                <IconButton icon={LogOut} label="Cerrar sesión" onClick={endSession} />
+              </div>
             </div>
           </header>
         </div>
@@ -61,8 +66,9 @@ function Sidebar({ items, user, onLogout }) {
     <aside className="hidden border-r border-stone-900/5 bg-white lg:block">
       <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto">
         <div className="awning" aria-hidden="true" />
-        <div className="px-6 pt-6 pb-8">
+        <div className="flex items-center justify-between gap-2 pt-6 pr-4 pb-8 pl-6">
           <Logo markClassName="size-11" />
+          <NotificationBell />
         </div>
         <nav aria-label="Principal" className="flex-1 px-4">
           <ul className="space-y-1">

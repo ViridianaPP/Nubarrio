@@ -1,7 +1,7 @@
 import { http } from '../../../shared/api'
 import { useSessionStore } from '../../auth'
 import { customerDb, getCustomerMeta, setCustomerMeta } from '../db'
-import { isQrStatus } from '../utils/orderLabels'
+import { isQrStatus } from '../../../shared/utils/orders'
 
 /**
  * Pedidos del cliente. El detalle y el QR de los pedidos se guardan en la base local para poder
@@ -11,7 +11,8 @@ import { isQrStatus } from '../utils/orderLabels'
 const currentUserId = () => useSessionStore.getState().user?.id ?? 0
 const ordersListKey = (userId) => `orders-list:${userId}`
 
-async function saveOrder(order, extra = {}) {
+/** Guarda (o actualiza) el pedido en la base local del cliente, p. ej. al sincronizar uno hecho sin conexión. */
+export async function saveOrder(order, extra = {}) {
   const userId = currentUserId()
   const key = [userId, order.id]
   const previous = await customerDb.orders.get(key)
@@ -124,4 +125,13 @@ export async function uploadReferencePhoto(file) {
   form.append('file', file)
   const { data } = await http.post('/files', form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 })
   return data.url
+}
+
+/**
+ * POST /api/orders/sync (máx. 50) -> [{ clientOrderId, result, message, order }]
+ * result: CONFIRMED | PENDING_PAYMENT | REJECTED | DUPLICATE | INVALID
+ */
+export async function syncOrders(orders) {
+  const { data } = await http.post('/orders/sync', { orders })
+  return data ?? []
 }

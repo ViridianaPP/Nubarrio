@@ -1,7 +1,17 @@
 import { ArrowLeft, Bike, CreditCard, MapPin, Phone, QrCode, ShoppingBag, XCircle } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Alert, Button, Card, ConfirmDialog, ErrorState, Field, LoadingScreen } from '../../../shared/components'
+import {
+  Alert,
+  Button,
+  Card,
+  ConfirmDialog,
+  ErrorState,
+  Field,
+  LoadingScreen,
+  OrderStatusBadge,
+  PaymentStatusBadge,
+} from '../../../shared/components'
 import { buttonClasses, controlClasses } from '../../../shared/components/styles'
 import { useDocumentTitle } from '../../../shared/hooks/useDocumentTitle'
 import { useOnlineStatus } from '../../../shared/hooks/useOnlineStatus'
@@ -10,17 +20,16 @@ import { cn } from '../../../shared/utils/cn'
 import { formatCurrency, formatDateTime, formatPhone } from '../../../shared/utils/format'
 import { notifyError, notifySuccess } from '../../../shared/utils/notify'
 import { CachedDataNotice } from '../components/CachedDataNotice'
-import { OrderStatusBadge, PaymentStatusBadge } from '../components/OrderBadges'
 import { OrderTimeline } from '../components/OrderTimeline'
 import { useAutoRefresh } from '../hooks/useAutoRefresh'
 import { cancelOrder, getMyOrder } from '../services/orderService'
 import {
   canCustomerCancel,
   DELIVERY_TYPE_LABELS,
-  isActiveStatus,
+  isActiveOrderStatus,
   needsPayment,
   PAYMENT_METHOD_LABELS,
-} from '../utils/orderLabels'
+} from '../../../shared/utils/orders'
 
 export default function OrderDetailPage() {
   const { orderId } = useParams()
@@ -28,7 +37,7 @@ export default function OrderDetailPage() {
   const online = useOnlineStatus()
   const params = useMemo(() => ({ orderId }), [orderId])
   const { data: order, error, reload } = useQuery(getMyOrder, params)
-  useAutoRefresh(reload, { intervalMs: 30000, enabled: !order || isActiveStatus(order.status) })
+  useAutoRefresh(reload, { intervalMs: 30000, enabled: !order || isActiveOrderStatus(order.status) })
 
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState('')
@@ -70,7 +79,7 @@ export default function OrderDetailPage() {
           <p className="mb-1 text-sm font-bold tracking-wide text-accent-700 uppercase">{order.storeName}</p>
           <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">Pedido #{order.id}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <OrderStatusBadge status={order.status} />
+            <OrderStatusBadge status={order.status} paymentMethod={order.paymentMethod} />
             <PaymentStatusBadge status={order.paymentStatus} />
             <span className="text-sm text-stone-500">{formatDateTime(order.createdAt)}</span>
           </div>

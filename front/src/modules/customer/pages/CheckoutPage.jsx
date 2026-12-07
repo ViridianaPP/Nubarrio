@@ -10,20 +10,23 @@ import { useQuery } from '../../../shared/hooks/useQuery'
 import { cn } from '../../../shared/utils/cn'
 import { formatCurrency } from '../../../shared/utils/format'
 import { notifyError } from '../../../shared/utils/notify'
+import { OUTBOX_STATUS, discardEntry, useOutbox } from '../../../shared/sync'
 import { PHONE_REGEX } from '../../../shared/utils/validators'
 import { selectUser, useSessionStore } from '../../auth'
 import { cartSubtotal, selectCart, useCartStore } from '../cart/cartStore'
 import { CartItemRow } from '../components/CartItemRow'
 import { OptionCard } from '../components/OptionCard'
+import { OfflineOrderSaved } from '../components/OfflineOrderSaved'
 import { OrderSuccess } from '../components/OrderSuccess'
 import { ReferencePhotoInput } from '../components/ReferencePhotoInput'
 import { StockIssuesPanel } from '../components/StockIssuesPanel'
 import { StoreLogo } from '../components/StoreLogo'
 import { useCartHydration } from '../hooks/useCart'
 import { getStore } from '../services/catalogService'
-import { createOrder, getMyOrderQr } from '../services/orderService'
+import { createOrder, getMyOrderQr, uploadReferencePhoto } from '../services/orderService'
+import { ORDER_OPERATION, saveOfflineOrder } from '../sync/orderSync'
 import { getCurrentPosition } from '../utils/geo'
-import { ORDER_STATUS } from '../utils/orderLabels'
+import { ORDER_STATUS } from '../../../shared/utils/orders'
 
 const DeliveryMap = lazy(() => import('../components/DeliveryMap'))
 
@@ -62,6 +65,16 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false)
   const [rejected, setRejected] = useState(null)
   const [confirmed, setConfirmed] = useState(null)
+  const [savedOffline, setSavedOffline] = useState(null)
+  const [photoFile, setPhotoFile] = useState(null)
+
+  // Pedidos de esta tienda hechos sin conexión que aún no se envían (o que la tienda rechazó).
+  const { entries: outboxOrders } = useOutbox({ userId: user?.id ?? null, types: [ORDER_OPERATION] })
+  const storeOutbox = outboxOrders.filter((entry) => String(entry.storeId) === String(storeId))
+  const pendingEntry = storeOutbox.find((entry) => entry.status !== OUTBOX_STATUS.REJECTED)
+  const rejectedEntry = storeOutbox.findLast((entry) => entry.status === OUTBOX_STATUS.REJECTED)
+  // El pago en línea necesita conexión: sin ella el pedido solo puede ser en efectivo.
+  const paymentMethod = online ? values.paymentMethod : 'CASH'
 
   const modes = useMemo(
     () => ({ pickup: Boolean(store?.pickupEnabled), delivery: Boolean(store?.deliveryEnabled) }),
@@ -109,6 +122,7 @@ export default function CheckoutPage() {
   }
 
   if (confirmed) return <OrderSuccess order={confirmed} />
+  if (savedOffline) return <OfflineOrderSaved entry={savedOffline} />
   if (!hydrated) return <LoadingScreen label="Cargando tu carrito…" />
 
   if (!cart) {
@@ -165,22 +179,36 @@ export default function CheckoutPage() {
     markAttempted(cart.storeId)
     setSubmitting(true)
     setRejected(null)
+    const payload = {
+      clientOrderId,
+      storeId: Number(cart.storeId),
+      items: cart.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
+      paymentMethod,
+      deliveryType,
+      contactPhone: values.contactPhone.trim(),
+      deliveryNotes: values.deliveryNotes.trim() || null,
+      ...(isDelivery && {
+        deliveryLatitude: location.lat,
+        deliveryLongitude: location.lng,
+        deliveryAddress: values.deliveryAddress.trim(),
+        deliveryReferencePhotoUrl: values.deliveryReferencePhotoUrl,
+      }),
+    }
+    const photo = isDelivery && !values.deliveryReferencePhotoUrl ? photoFile : null
+    // Sin conexión (o si se cae al enviar), un pedido en efectivo se guarda en el dispositivo.
+    const saveForLater = async () => {
+      const entry = await saveOfflineOrder({ payload, cart, store, total, photo, userId: user.id })
+      setSavedOffline(entry)
+      window.scrollTo({ top: 0 })
+    }
     try {
-      const { data: order } = await createOrder({
-        clientOrderId,
-        storeId: Number(cart.storeId),
-        items: cart.items.map((item) => ({ productId: item.productId, quantity: item.quantity })),
-        paymentMethod: values.paymentMethod,
-        deliveryType,
-        contactPhone: values.contactPhone.trim(),
-        deliveryNotes: values.deliveryNotes.trim() || null,
-        ...(isDelivery && {
-          deliveryLatitude: location.lat,
-          deliveryLongitude: location.lng,
-          deliveryAddress: values.deliveryAddress.trim(),
-          deliveryReferencePhotoUrl: values.deliveryReferencePhotoUrl,
-        }),
-      })
+      if (!online) {
+        await saveForLater()
+        return
+      }
+      // La foto elegida sin conexión se sube ahora, antes del pedido.
+      if (photo) payload.deliveryReferencePhotoUrl = await uploadReferencePhoto(photo)
+      const { data: order } = await createOrder(payload)
 
       if (order.status === ORDER_STATUS.REJECTED) {
         // Ese identificador ya quedó usado por el pedido rechazado: el siguiente intento lleva uno nuevo.
@@ -201,6 +229,10 @@ export default function CheckoutPage() {
       setConfirmed(order)
       window.scrollTo({ top: 0 })
     } catch (submitError) {
+      if (submitError.offline && paymentMethod === 'CASH') {
+        await saveForLater().catch(notifyError)
+        return
+      }
       if (submitError.fieldErrors && Object.keys(submitError.fieldErrors).length) setErrors(submitError.fieldErrors)
       notifyError(submitError)
     } finally {
@@ -208,8 +240,12 @@ export default function CheckoutPage() {
     }
   }
 
+  // Rechazo de un pedido hecho sin conexión: el detalle viene en la entrada de la outbox.
+  const shownRejection = rejected ?? (rejectedEntry?.result?.order ? { ...rejectedEntry.result.order, entryId: rejectedEntry.id } : null)
+
   const adjustCart = () => {
-    const removed = applyStockIssues(cart.storeId, rejected.stockIssues ?? [])
+    const removed = applyStockIssues(cart.storeId, shownRejection.stockIssues ?? [])
+    if (shownRejection.entryId) discardEntry(shownRejection.entryId)
     setRejected(null)
     toast.success('Carrito ajustado', {
       description:
@@ -227,9 +263,13 @@ export default function CheckoutPage() {
       </Link>
       <PageHeader eyebrow="Último paso" title="Confirmar pedido" />
 
-      {rejected && (
+      {shownRejection && (
         <div className="mb-6">
-          <StockIssuesPanel issues={rejected.stockIssues ?? []} reason={rejected.statusReason} onAdjust={adjustCart} />
+          <StockIssuesPanel
+            issues={shownRejection.stockIssues ?? []}
+            reason={shownRejection.statusReason}
+            onAdjust={adjustCart}
+          />
         </div>
       )}
 
@@ -301,7 +341,7 @@ export default function CheckoutPage() {
                   ) : (
                     <div className="flex h-40 flex-col items-center justify-center gap-2 rounded-2xl bg-stone-100 px-4 text-center text-sm text-stone-600">
                       <MapPin className="size-6" aria-hidden="true" />
-                      El mapa necesita internet. Tu carrito queda guardado.
+                      El mapa necesita internet. Toca «Usar mi ubicación» para marcar dónde entregamos.
                     </div>
                   )}
                 </div>
@@ -330,9 +370,11 @@ export default function CheckoutPage() {
                 />
                 <ReferencePhotoInput
                   value={values.deliveryReferencePhotoUrl}
+                  file={photoFile}
                   onChange={(url) => setField('deliveryReferencePhotoUrl', url)}
+                  onFileChange={setPhotoFile}
                   onUploadingChange={setPhotoUploading}
-                  disabled={!online}
+                  deferUpload={!online}
                 />
               </div>
             </Section>
@@ -379,7 +421,7 @@ export default function CheckoutPage() {
                 <OptionCard
                   name="paymentMethod"
                   value="CASH"
-                  checked={values.paymentMethod === 'CASH'}
+                  checked={paymentMethod === 'CASH'}
                   onChange={(value) => setField('paymentMethod', value)}
                   icon={Banknote}
                   title="Efectivo"
@@ -388,11 +430,12 @@ export default function CheckoutPage() {
                 <OptionCard
                   name="paymentMethod"
                   value="ONLINE"
-                  checked={values.paymentMethod === 'ONLINE'}
+                  checked={paymentMethod === 'ONLINE'}
                   onChange={(value) => setField('paymentMethod', value)}
                   icon={CreditCard}
                   title="Pago en línea"
-                  description="Con tarjeta, en el siguiente paso."
+                  description={online ? 'Con tarjeta, en el siguiente paso.' : 'Necesita internet. Sin conexión solo puedes pagar en efectivo.'}
+                  disabled={!online}
                 />
               </div>
             </fieldset>
@@ -435,10 +478,20 @@ export default function CheckoutPage() {
               </div>
             </dl>
             <div className="space-y-3 border-t border-stone-100 px-5 py-4">
-              {!online && (
-                <Alert tone="warning" title="Sin conexión">
-                  Tu carrito queda guardado en este dispositivo. Podrás enviar el pedido cuando vuelvas a tener internet.
+              {pendingEntry ? (
+                <Alert tone="warning" title="Ya tienes un pedido pendiente de sincronización">
+                  Tu pedido de esta tienda hecho sin conexión se enviará al volver el internet.{' '}
+                  <Link to="/cliente/pedidos" className="font-bold underline underline-offset-2">
+                    Ver mis pedidos
+                  </Link>
                 </Alert>
+              ) : (
+                !online && (
+                  <Alert tone="warning" title="Sin conexión">
+                    Guardaremos tu pedido en este dispositivo y se enviará solo al volver el internet. No estará
+                    confirmado ni aparta los productos hasta que la tienda lo reciba. Solo pago en efectivo.
+                  </Alert>
+                )
               )}
               {storeUnavailable && (
                 <Alert tone="error" title="Tienda no disponible">
@@ -450,13 +503,13 @@ export default function CheckoutPage() {
                 size="lg"
                 block
                 loading={submitting}
-                disabled={!online || photoUploading || noModes || storeUnavailable || !store}
+                disabled={Boolean(pendingEntry) || photoUploading || noModes || storeUnavailable || !store}
               >
                 {!online
-                  ? 'Sin conexión'
+                  ? `Enviar pedido sin conexión · ${formatCurrency(total)}`
                   : photoUploading
                     ? 'Subiendo foto…'
-                    : values.paymentMethod === 'ONLINE'
+                    : paymentMethod === 'ONLINE'
                       ? `Continuar al pago · ${formatCurrency(total)}`
                       : `Confirmar pedido · ${formatCurrency(total)}`}
               </Button>

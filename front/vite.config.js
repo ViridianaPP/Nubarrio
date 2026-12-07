@@ -45,35 +45,13 @@ const pwa = VitePWA({
       { src: 'icons/maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   },
-  workbox: {
+  // Service worker propio (src/sw.js): mismo cacheo que antes más las notificaciones Web Push.
+  strategies: 'injectManifest',
+  srcDir: 'src',
+  filename: 'sw.js',
+  injectManifest: {
     // Precarga del shell: HTML, JS, CSS, íconos y la fuente (solo subconjuntos latinos).
     globPatterns: ['**/*.{js,css,html,svg,png,ico}', '**/nunito-latin-*.woff2'],
-    navigateFallback: '/index.html',
-    navigateFallbackDenylist: [/^\/api\//],
-    cleanupOutdatedCaches: true,
-    runtimeCaching: [
-      {
-        // Imágenes subidas (logos, productos): casi no cambian.
-        urlPattern: ({ url, request }) => request.method === 'GET' && url.pathname.startsWith('/api/public/files/'),
-        handler: 'CacheFirst',
-        options: {
-          cacheName: 'nubarrio-files',
-          expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
-          cacheableResponse: { statuses: [0, 200] },
-        },
-      },
-      {
-        // Datos públicos (tiendas, catálogo): red primero y caché como respaldo sin conexión.
-        urlPattern: ({ url, request }) => request.method === 'GET' && url.pathname.startsWith('/api/public/'),
-        handler: 'NetworkFirst',
-        options: {
-          cacheName: 'nubarrio-public-api',
-          networkTimeoutSeconds: 5,
-          expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 7 },
-          cacheableResponse: { statuses: [0, 200] },
-        },
-      },
-    ],
   },
   devOptions: {
     enabled: false,

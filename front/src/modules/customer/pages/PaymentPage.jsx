@@ -11,7 +11,7 @@ import { notifyError, notifySuccess } from '../../../shared/utils/notify'
 import { CardPaymentForm } from '../components/CardPaymentForm'
 import { OrderSuccess } from '../components/OrderSuccess'
 import { cancelOrder, getMyOrder, getMyOrderQr, payOrder } from '../services/orderService'
-import { DELIVERY_TYPE_LABELS, needsPayment } from '../utils/orderLabels'
+import { DELIVERY_TYPE_LABELS, needsPayment } from '../../../shared/utils/orders'
 
 export default function PaymentPage() {
   const { orderId } = useParams()

@@ -1,0 +1,67 @@
+# Override SOLO para la laptop: agrega un MySQL 8.4 local que hace el papel de
+# "mysql-compartido" de la EC2. En la EC2 no se usa (allá ya existe el compartido).
+#
+# Uso (una vez por equipo se crean las redes externas que en la EC2 ya existen):
+#   docker network create db
+#   docker network create proxy
+#   PROYECTO=nubarrio-local docker compose -f docker-compose.yml -f docker-compose.local.yml \
+#       -p nubarrio-local --env-file .env up -d --build
+#
+# Además de las variables de siempre, el .env necesita MYSQL_ROOT_PASSWORD (solo local).
+# El usuario DB_USERNAME se crea con los mismos permisos que en la EC2: todo sobre las bases
+# que empiezan con "<DB_USERNAME>_" y nada más. La base DB_NAME la crea el back al arrancar
+# (createDatabaseIfNotExist), igual que allá, así que DB_NAME debe empezar con "nubarrio_".
+
+services:
+  mysql-local:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --innodb-buffer-pool-size=128M
+      - --performance-schema=OFF
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-name-resolve
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD en el .env (solo para el MySQL local)}
+      APP_USER: ${DB_USERNAME:?Falta DB_USERNAME en el .env}
+      APP_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el .env}
+      TZ: UTC
+    configs:
+      - source: mysql-usuario
+        target: /docker-entrypoint-initdb.d/01-usuario.sh
+    volumes:
+      - mysql-local-data:/var/lib/mysql
+    networks:
+      db:
+        aliases:
+          - mysql-compartido
+    healthcheck:
+      # Por TCP para no dar "sano" durante la inicialización (que solo escucha por socket).
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    mem_limit: 448m
+    labels:
+      com.nubarrio.project: nubarrio
+
+  back:
+    # En local sí conviene esperar a la base para no ver reinicios en el primer arranque.
+    depends_on:
+      mysql-local:
+        condition: service_healthy
+
+configs:
+  mysql-usuario:
+    # Lo ejecuta el entrypoint de MySQL solo la primera vez (volumen vacío).
+    # Mismos permisos que da Cris en la EC2 (MYSQL_COMPARTIDO_PARA_VIRI.md).
+    content: |
+      mysql --protocol=socket -uroot -p"$$MYSQL_ROOT_PASSWORD" <<SQL
+      CREATE USER IF NOT EXISTS '$$APP_USER'@'%' IDENTIFIED BY '$$APP_PASSWORD';
+      GRANT ALL PRIVILEGES ON \`$${APP_USER}\_%\`.* TO '$$APP_USER'@'%';
+      SQL
+
+volumes:
+  mysql-local-data:

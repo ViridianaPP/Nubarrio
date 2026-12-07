@@ -1,0 +1,30 @@
+/* Impresión del ticket: solo se imprime el recibo, con ancho de impresora térmica (58–80 mm). */
+@media print {
+  @page {
+    margin: 4mm;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .pos-ticket,
+  .pos-ticket * {
+    visibility: visible !important;
+  }
+  .pos-ticket {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 72mm;
+    padding: 0 !important;
+    box-shadow: none !important;
+    background: white !important;
+    color: black !important;
+    font-size: 11pt;
+  }
+  .pos-ticket .no-print {
+    display: none !important;
+  }
+  dialog::backdrop {
+    background: transparent !important;
+  }
+}

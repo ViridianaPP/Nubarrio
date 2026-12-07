@@ -1,0 +1,12 @@
+# El build se hace dentro de la imagen: no se copian dependencias ni artefactos locales
+node_modules/
+dist/
+dev-dist/
+.env
+.env.*
+!.env.example
+*.log
+.vscode/
+.idea/
+Dockerfile
+.dockerignore

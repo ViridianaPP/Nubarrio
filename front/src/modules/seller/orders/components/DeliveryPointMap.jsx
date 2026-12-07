@@ -33,8 +33,9 @@ export default function DeliveryPointMap({ latitude, longitude, store }) {
 
   return (
     <MapContainer
-      center={point}
-      zoom={16}
+      // Con center y zoom, react-leaflet ignora bounds: se usa uno u otro.
+      center={bounds ? undefined : point}
+      zoom={bounds ? undefined : 16}
       bounds={bounds ?? undefined}
       maxZoom={18}
       scrollWheelZoom={false}

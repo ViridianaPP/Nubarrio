@@ -11,6 +11,7 @@ import { ProductThumb } from '../components/ProductThumb'
 import { StoreLogo } from '../components/StoreLogo'
 import { sellerDb } from '../db'
 import { useSeller } from '../hooks/sellerContext'
+import { useAttentionCount } from '../orders/hooks/useAttentionCount'
 import { listLowStock } from '../services/productService'
 
 const NO_PARAMS = {}
@@ -41,10 +42,19 @@ export default function SellerHomePage() {
           to="/vendedor/inventario"
         />
         <FeatureCard icon={Receipt} title="Punto de venta" description="Cobra en mostrador, incluso sin internet." />
-        <FeatureCard icon={PackageCheck} title="Pedidos en línea" description="Prepara pedidos para recoger o a domicilio." />
+        <OrdersFeatureCard />
       </FeatureGrid>
     </>
   )
+}
+
+/** Acceso a pedidos en línea con el número de pedidos por preparar. */
+function OrdersFeatureCard() {
+  const count = useAttentionCount()
+  const description = count
+    ? `${count === 1 ? 'Tienes 1 pedido' : `Tienes ${count} pedidos`} por preparar.`
+    : 'Prepara pedidos para recoger o a domicilio.'
+  return <FeatureCard icon={PackageCheck} title="Pedidos en línea" description={description} to="/vendedor/pedidos" />
 }
 
 function StoreCard({ store }) {

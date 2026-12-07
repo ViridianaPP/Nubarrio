@@ -52,7 +52,15 @@ export const router = createBrowserRouter([
               {
                 path: 'vendedor',
                 element: <RequireRole roles={[ROLES.SELLER]} />,
-                children: [{ index: true, lazy: page(() => import('../modules/home/pages/SellerHomePage')) }],
+                children: [
+                  {
+                    lazy: page(() => import('../modules/seller/layouts/SellerLayout')),
+                    children: [
+                      { index: true, lazy: page(() => import('../modules/seller/pages/SellerHomePage')) },
+                      { path: 'tienda', lazy: page(() => import('../modules/seller/pages/StorePage')) },
+                    ],
+                  },
+                ],
               },
               {
                 path: 'cliente',

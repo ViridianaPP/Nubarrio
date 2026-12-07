@@ -34,6 +34,7 @@ const NAVIGATION_BY_ROLE = {
     { to: '/vendedor/vender', label: 'Vender', icon: ScanBarcode, highlight: true },
     { to: '/vendedor/pedidos', label: 'Pedidos', icon: PackageCheck, badge: SellerOrdersBadge },
     { to: '/vendedor/productos', label: 'Productos', icon: Package },
+    { to: '/vendedor/ventas', label: 'Ventas', icon: ReceiptText },
     { to: '/vendedor/inventario', label: 'Inventario', icon: ClipboardList },
     { to: '/vendedor/tienda', label: 'Mi tienda', icon: Store },
   ],

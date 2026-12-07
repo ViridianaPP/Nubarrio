@@ -24,11 +24,54 @@ export function formatCurrency(value) {
   return Number.isFinite(amount) ? currencyFormatter.format(amount) : '—'
 }
 
-/** El back envía LocalDateTime sin zona ("2026-05-10T14:30:00"); se interpreta como hora local. */
+const HAS_ZONE = /([zZ]|[+-]\d{2}:?\d{2})$/
+
+/**
+ * El back trabaja en UTC y serializa LocalDateTime sin zona ("2026-05-10T14:30:00" o con
+ * fracción "2026-05-10T14:30:00.123456"): se interpreta como UTC para mostrar la hora local.
+ * Una fecha sola ("2026-05-10") se deja como día del calendario local.
+ */
 export function parseDate(value) {
-  if (!value) return null
-  const date = value instanceof Date ? value : new Date(value)
+  if (value === null || value === undefined || value === '') return null
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
+  if (typeof value === 'number') return parseDate(new Date(value))
+  const text = String(value).trim()
+  let date
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    const [year, month, day] = text.split('-').map(Number)
+    date = new Date(year, month - 1, day)
+  } else {
+    // JS solo garantiza milisegundos: se recortan los microsegundos.
+    const normalized = text.replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1')
+    date = new Date(HAS_ZONE.test(normalized) ? normalized : `${normalized}Z`)
+  }
   return Number.isNaN(date.getTime()) ? null : date
+}
+
+/** Date (u otra fecha) -> "YYYY-MM-DDTHH:mm:ss" en UTC, como espera el back en filtros y campos LocalDateTime. */
+export function toServerDateTime(value) {
+  const date = parseDate(value)
+  return date ? date.toISOString().slice(0, 19) : null
+}
+
+const relativeFormatter = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' })
+const RELATIVE_UNITS = [
+  ['day', 86400],
+  ['hour', 3600],
+  ['minute', 60],
+]
+
+/** Fecha -> "justo ahora", "hace 5 minutos", "ayer"; después de una semana, la fecha corta. */
+export function formatRelative(value, now = Date.now()) {
+  const date = parseDate(value)
+  if (!date) return '—'
+  const seconds = Math.round((date.getTime() - now) / 1000)
+  if (Math.abs(seconds) < 45) return 'justo ahora'
+  if (Math.abs(seconds) >= 7 * 86400) return dateFormatter.format(date)
+  for (const [unit, size] of RELATIVE_UNITS) {
+    if (Math.abs(seconds) >= size || unit === 'minute') return relativeFormatter.format(Math.round(seconds / size), unit)
+  }
+  return 'justo ahora'
 }
 
 export function formatDate(value) {

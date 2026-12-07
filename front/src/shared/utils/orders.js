@@ -26,7 +26,7 @@ export const ORDER_STATUS_LABELS = Object.freeze({
   DELIVERED: 'Entregado',
   REJECTED: 'Rechazado',
   CANCELLED: 'Cancelado',
-  PENDING_SYNC: 'Por enviar',
+  PENDING_SYNC: 'Pendiente de sincronización',
 })
 
 /** Tonos del componente Badge por estado. */
@@ -39,7 +39,7 @@ export const ORDER_STATUS_TONES = Object.freeze({
   DELIVERED: 'success',
   REJECTED: 'danger',
   CANCELLED: 'neutral',
-  PENDING_SYNC: 'neutral',
+  PENDING_SYNC: 'warning',
 })
 
 /** Estados del servidor, en el orden del flujo (sin PENDING_SYNC). */
@@ -57,7 +57,22 @@ export const SERVER_ORDER_STATUSES = Object.freeze([
 /** Pedidos que siguen en curso (ni entregados, ni rechazados, ni cancelados). */
 export const ACTIVE_ORDER_STATUSES = Object.freeze(SERVER_ORDER_STATUSES.slice(0, 5))
 
+/** Estados en curso con QR vigente para la entrega (igual que el back). */
+export const QR_ACTIVE_ORDER_STATUSES = Object.freeze(SERVER_ORDER_STATUSES.slice(1, 5))
+
+/** El cliente puede cancelar mientras la tienda no empiece a prepararlo. */
+export const CUSTOMER_CANCELLABLE_STATUSES = Object.freeze([ORDER_STATUS.PENDING_CONFIRMATION, ORDER_STATUS.CONFIRMED])
+
+/** Un pedido en línea queda en PENDING_CONFIRMATION hasta que se paga: para el cliente es "Pendiente de pago". */
+export const PENDING_PAYMENT_LABEL = 'Pendiente de pago'
+
 export const ORDER_STATUS_OPTIONS = SERVER_ORDER_STATUSES.map((value) => ({ value, label: ORDER_STATUS_LABELS[value] }))
+
+/** Opciones de filtro para el cliente (sus pedidos sin confirmar siempre esperan el pago en línea). */
+export const CUSTOMER_ORDER_STATUS_OPTIONS = SERVER_ORDER_STATUSES.map((value) => ({
+  value,
+  label: value === ORDER_STATUS.PENDING_CONFIRMATION ? PENDING_PAYMENT_LABEL : ORDER_STATUS_LABELS[value],
+}))
 
 export const PAYMENT_STATUS_LABELS = Object.freeze({
   PENDING: 'Pago pendiente',
@@ -83,10 +98,24 @@ export const DELIVERY_TYPE_LABELS = Object.freeze({
   DELIVERY: 'A domicilio',
 })
 
-export const orderStatusLabel = (status) => ORDER_STATUS_LABELS[status] ?? status ?? '—'
+/**
+ * Texto del estado. Con `paymentMethod: 'ONLINE'`, PENDING_CONFIRMATION se muestra como "Pendiente de pago".
+ * @param {string} status
+ * @param {{ paymentMethod?: string }} [order]
+ */
+export const orderStatusLabel = (status, order) =>
+  status === ORDER_STATUS.PENDING_CONFIRMATION && order?.paymentMethod === 'ONLINE'
+    ? PENDING_PAYMENT_LABEL
+    : (ORDER_STATUS_LABELS[status] ?? status ?? '—')
 export const paymentStatusLabel = (status) => PAYMENT_STATUS_LABELS[status] ?? status ?? '—'
 export const paymentMethodLabel = (method) => PAYMENT_METHOD_LABELS[method] ?? method ?? '—'
 export const deliveryTypeLabel = (type) => DELIVERY_TYPE_LABELS[type] ?? type ?? '—'
 
 export const isFinalOrderStatus = (status) =>
   status === ORDER_STATUS.DELIVERED || status === ORDER_STATUS.REJECTED || status === ORDER_STATUS.CANCELLED
+
+export const isActiveOrderStatus = (status) => ACTIVE_ORDER_STATUSES.includes(status)
+export const isQrStatus = (status) => QR_ACTIVE_ORDER_STATUSES.includes(status)
+export const canCustomerCancel = (order) => CUSTOMER_CANCELLABLE_STATUSES.includes(order?.status)
+export const needsPayment = (order) =>
+  order?.status === ORDER_STATUS.PENDING_CONFIRMATION && order?.paymentMethod === 'ONLINE' && order?.paymentStatus !== 'PAID'

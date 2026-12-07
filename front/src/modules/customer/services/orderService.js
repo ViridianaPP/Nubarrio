@@ -1,7 +1,7 @@
 import { http } from '../../../shared/api'
 import { useSessionStore } from '../../auth'
 import { customerDb, getCustomerMeta, setCustomerMeta } from '../db'
-import { isQrStatus } from '../utils/orderLabels'
+import { isQrStatus } from '../../../shared/utils/orders'
 
 /**
  * Pedidos del cliente. El detalle y el QR de los pedidos se guardan en la base local para poder

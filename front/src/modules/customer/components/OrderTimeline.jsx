@@ -1,6 +1,6 @@
 import { formatDateTime } from '../../../shared/utils/format'
 import { cn } from '../../../shared/utils/cn'
-import { ORDER_STATUS_LABELS } from '../utils/orderLabels'
+import { orderStatusLabel } from '../../../shared/utils/orders'
 
 const NEXT_STEPS = {
   PICKUP: ['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'DELIVERED'],
@@ -33,7 +33,7 @@ export function OrderTimeline({ order }) {
             />
             <div className="min-w-0">
               <p className={cn('font-extrabold', current ? 'text-stone-900' : 'text-stone-700')}>
-                {ORDER_STATUS_LABELS[entry.toStatus] ?? entry.toStatus}
+                {orderStatusLabel(entry.toStatus, order)}
                 {current && <span className="sr-only"> (estado actual)</span>}
               </p>
               <p className="text-sm text-stone-500">
@@ -49,7 +49,7 @@ export function OrderTimeline({ order }) {
           <Line visible={index < upcoming.length - 1} />
           <span className="relative z-10 mt-0.5 size-5 shrink-0 rounded-full border-2 border-dashed border-stone-300 bg-white" aria-hidden="true" />
           <p className="font-semibold text-stone-400">
-            {ORDER_STATUS_LABELS[status]}
+            {orderStatusLabel(status, order)}
             <span className="sr-only"> (pendiente)</span>
           </p>
         </li>

@@ -1,17 +1,32 @@
 import { Bike, ChevronRight, QrCode, ReceiptText, SearchX, ShoppingBag } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Alert, Button, Card, EmptyState, ErrorState, PageHeader, Pagination, Select, Skeleton } from '../../../shared/components'
+import {
+  Alert,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  OrderStatusBadge,
+  PageHeader,
+  Pagination,
+  Select,
+  Skeleton,
+} from '../../../shared/components'
 import { buttonClasses } from '../../../shared/components/styles'
 import { useDocumentTitle } from '../../../shared/hooks/useDocumentTitle'
 import { useOnlineStatus } from '../../../shared/hooks/useOnlineStatus'
 import { useQuery } from '../../../shared/hooks/useQuery'
 import { formatCurrency, formatDateTime } from '../../../shared/utils/format'
 import { CachedDataNotice } from '../components/CachedDataNotice'
-import { OrderStatusBadge } from '../components/OrderBadges'
 import { useAutoRefresh } from '../hooks/useAutoRefresh'
 import { listMyOrders, prefetchActiveOrders } from '../services/orderService'
-import { DELIVERY_TYPE_LABELS, isQrStatus, needsPayment, ORDER_STATUS_OPTIONS } from '../utils/orderLabels'
+import {
+  CUSTOMER_ORDER_STATUS_OPTIONS,
+  DELIVERY_TYPE_LABELS,
+  isQrStatus,
+  needsPayment,
+} from '../../../shared/utils/orders'
 
 const PAGE_SIZE = 10
 
@@ -51,7 +66,7 @@ export default function OrdersPage() {
         <Select
           label="Filtrar por estado"
           placeholder="Todos los pedidos"
-          options={ORDER_STATUS_OPTIONS}
+          options={CUSTOMER_ORDER_STATUS_OPTIONS}
           value={status}
           onChange={(event) => updateParams({ estado: event.target.value, pagina: null })}
         />
@@ -135,7 +150,7 @@ function OrderCard({ order }) {
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-extrabold text-stone-900">{order.storeName}</span>
-            <OrderStatusBadge status={order.status} />
+            <OrderStatusBadge status={order.status} paymentMethod={order.paymentMethod} />
           </span>
           <span className="mt-0.5 block text-sm text-stone-600">
             Pedido #{order.id} · {formatDateTime(order.createdAt)}

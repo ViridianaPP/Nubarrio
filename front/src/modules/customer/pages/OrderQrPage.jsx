@@ -1,17 +1,16 @@
 import { ArrowLeft, CircleCheckBig, CloudOff, QrCode, Sun } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
-import { Card, EmptyState, ErrorState, LoadingScreen } from '../../../shared/components'
+import { Card, EmptyState, ErrorState, LoadingScreen, OrderStatusBadge } from '../../../shared/components'
 import { buttonClasses } from '../../../shared/components/styles'
 import { useDocumentTitle } from '../../../shared/hooks/useDocumentTitle'
 import { useQuery } from '../../../shared/hooks/useQuery'
 import { formatCurrency } from '../../../shared/utils/format'
-import { OrderStatusBadge } from '../components/OrderBadges'
 import { QrImage } from '../components/QrImage'
 import { useAutoRefresh } from '../hooks/useAutoRefresh'
 import { useWakeLock } from '../hooks/useWakeLock'
 import { getMyOrder, getMyOrderQr } from '../services/orderService'
-import { DELIVERY_TYPE_LABELS, ORDER_STATUS_LABELS } from '../utils/orderLabels'
+import { DELIVERY_TYPE_LABELS, orderStatusLabel } from '../../../shared/utils/orders'
 
 /** "AB3D7KQZ" -> "AB3D 7KQZ" */
 const groupCode = (code = '') => code.replace(/(.{4})(?=.)/g, '$1 ')
@@ -67,7 +66,7 @@ export default function OrderQrPage() {
                 error.status === 409
                   ? error.message
                   : order
-                    ? `El pedido está “${ORDER_STATUS_LABELS[order.status] ?? order.status}”.`
+                    ? `El pedido está “${orderStatusLabel(order.status, order)}”.`
                     : error.message
               }
             />
@@ -115,7 +114,7 @@ export default function OrderQrPage() {
           </p>
           {order && (
             <div className="mt-3 flex justify-center">
-              <OrderStatusBadge status={order.status} />
+              <OrderStatusBadge status={order.status} paymentMethod={order.paymentMethod} />
             </div>
           )}
         </div>

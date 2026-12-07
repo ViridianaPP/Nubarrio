@@ -23,7 +23,7 @@ import { useCartHydration } from '../hooks/useCart'
 import { getStore } from '../services/catalogService'
 import { createOrder, getMyOrderQr } from '../services/orderService'
 import { getCurrentPosition } from '../utils/geo'
-import { ORDER_STATUS } from '../utils/orderLabels'
+import { ORDER_STATUS } from '../../../shared/utils/orders'
 
 const DeliveryMap = lazy(() => import('../components/DeliveryMap'))
 

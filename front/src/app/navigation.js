@@ -9,6 +9,7 @@ const NAVIGATION_BY_ROLE = {
   [ROLES.SUPERADMIN]: [
     { to: '/admin', label: 'Inicio', icon: LayoutDashboard, end: true },
     { to: '/admin/usuarios', label: 'Usuarios', icon: Users },
+    { to: '/admin/tiendas', label: 'Tiendas', icon: Store },
   ],
   [ROLES.SELLER]: [{ to: '/vendedor', label: 'Mi tienda', icon: Store, end: true }],
   [ROLES.CUSTOMER]: [{ to: '/cliente', label: 'Inicio', icon: House, end: true }],

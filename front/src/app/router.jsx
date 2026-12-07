@@ -44,6 +44,7 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, lazy: page(() => import('../modules/home/pages/AdminHomePage')) },
                   { path: 'usuarios', lazy: page(() => import('../modules/users/pages/UsersPage')) },
+                  { path: 'tiendas', lazy: page(() => import('../modules/admin-stores/pages/StoresPage')) },
                 ],
               },
               {

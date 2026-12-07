@@ -1,0 +1,21 @@
+import { House, LayoutDashboard, Store, UserRound, Users } from 'lucide-react'
+import { ROLES } from '../shared/utils/roles'
+
+/**
+ * Navegación principal por rol. Los siguientes módulos (tiendas, categorías,
+ * productos, pedidos…) agregan aquí sus entradas.
+ */
+const NAVIGATION_BY_ROLE = {
+  [ROLES.SUPERADMIN]: [
+    { to: '/admin', label: 'Inicio', icon: LayoutDashboard, end: true },
+    { to: '/admin/usuarios', label: 'Usuarios', icon: Users },
+  ],
+  [ROLES.SELLER]: [{ to: '/vendedor', label: 'Mi tienda', icon: Store, end: true }],
+  [ROLES.CUSTOMER]: [{ to: '/cliente', label: 'Inicio', icon: House, end: true }],
+}
+
+const PROFILE_ITEM = { to: '/perfil', label: 'Perfil', icon: UserRound }
+
+export function navigationFor(role) {
+  return [...(NAVIGATION_BY_ROLE[role] ?? []), PROFILE_ITEM]
+}

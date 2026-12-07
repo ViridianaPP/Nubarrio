@@ -1,0 +1,108 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/nunito';
+
+/*
+ * Tema de Nubarrio
+ * - brand: verde azulado de "barrio" (confianza). brand-700 es el color primario.
+ * - accent: naranja de toldo (calidez). Se usa para resaltar y para el anillo de foco.
+ * - Neutros: escala stone (cálida) sobre fondo crema.
+ */
+@theme {
+  --font-sans: 'Nunito Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-brand-50: #effaf6;
+  --color-brand-100: #d7f2e8;
+  --color-brand-200: #b1e4d4;
+  --color-brand-300: #7fcfb9;
+  --color-brand-400: #4cb39b;
+  --color-brand-500: #2a9781;
+  --color-brand-600: #1c7a69;
+  --color-brand-700: #186256;
+  --color-brand-800: #164f46;
+  --color-brand-900: #13413a;
+  --color-brand-950: #0a2622;
+
+  --color-accent-50: #fff6ed;
+  --color-accent-100: #ffead4;
+  --color-accent-200: #ffd0a8;
+  --color-accent-300: #ffae71;
+  --color-accent-400: #fd8038;
+  --color-accent-500: #f25f13;
+  --color-accent-600: #e34509;
+  --color-accent-700: #bc320a;
+  --color-accent-800: #952a10;
+  --color-accent-900: #782511;
+
+  --color-cream: #fbf8f3;
+  --color-cream-dark: #f3ede3;
+
+  --shadow-card: 0 1px 2px rgb(41 37 36 / 0.05), 0 6px 20px -8px rgb(41 37 36 / 0.12);
+  --shadow-pop: 0 12px 40px -12px rgb(41 37 36 / 0.35);
+
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-pop-in: pop-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --animate-slide-down: slide-down 220ms ease-out;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes slide-down {
+    from { opacity: 0; transform: translateY(-100%); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    @apply min-h-dvh bg-cream font-sans text-stone-800 antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-accent-500);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-brand-200);
+    color: var(--color-brand-950);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Toldo de tiendita: franjas con borde ondulado, detalle de identidad de Nubarrio. */
+@utility awning {
+  height: 1.25rem;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-accent-500) 0 2rem,
+    var(--color-accent-200) 2rem 4rem
+  );
+  mask:
+    linear-gradient(#000 0 0) top / 100% 0.3rem no-repeat,
+    radial-gradient(circle 1rem at 1rem 0.25rem, #000 98%, #0000) 0 0 / 2rem 100% repeat-x;
+}
+
+@keyframes progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}

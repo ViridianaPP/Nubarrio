@@ -1,0 +1,68 @@
+import { createBrowserRouter } from 'react-router'
+import { LoadingScreen } from '../shared/components'
+import { ROLES } from '../shared/utils/roles'
+import { GuestOnly } from './guards/GuestOnly'
+import { RequireAuth } from './guards/RequireAuth'
+import { RequireRole } from './guards/RequireRole'
+import { AppShell } from './layouts/AppShell'
+import { AuthLayout } from './layouts/AuthLayout'
+import ForbiddenPage from './pages/ForbiddenPage'
+import NotFoundPage from './pages/NotFoundPage'
+import { RootRedirect } from './pages/RootRedirect'
+import RouteErrorPage from './pages/RouteErrorPage'
+
+/** Carga diferida de páginas: cada módulo se descarga cuando se visita. */
+const page = (importer) => async () => ({ Component: (await importer()).default })
+
+export const router = createBrowserRouter([
+  {
+    errorElement: <RouteErrorPage />,
+    hydrateFallbackElement: <LoadingScreen />,
+    children: [
+      { index: true, element: <RootRedirect /> },
+      {
+        element: <GuestOnly />,
+        children: [
+          {
+            element: <AuthLayout />,
+            children: [
+              { path: 'login', lazy: page(() => import('../modules/auth/pages/LoginPage')) },
+              { path: 'registro', lazy: page(() => import('../modules/auth/pages/RegisterPage')) },
+            ],
+          },
+        ],
+      },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <AppShell />,
+            children: [
+              {
+                path: 'admin',
+                element: <RequireRole roles={[ROLES.SUPERADMIN]} />,
+                children: [
+                  { index: true, lazy: page(() => import('../modules/home/pages/AdminHomePage')) },
+                  { path: 'usuarios', lazy: page(() => import('../modules/users/pages/UsersPage')) },
+                ],
+              },
+              {
+                path: 'vendedor',
+                element: <RequireRole roles={[ROLES.SELLER]} />,
+                children: [{ index: true, lazy: page(() => import('../modules/home/pages/SellerHomePage')) }],
+              },
+              {
+                path: 'cliente',
+                element: <RequireRole roles={[ROLES.CUSTOMER]} />,
+                children: [{ index: true, lazy: page(() => import('../modules/home/pages/CustomerHomePage')) }],
+              },
+              { path: 'perfil', lazy: page(() => import('../modules/profile/pages/ProfilePage')) },
+            ],
+          },
+        ],
+      },
+      { path: 'sin-permiso', element: <ForbiddenPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+])

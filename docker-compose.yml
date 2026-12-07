@@ -1,0 +1,114 @@
+# Nubarrio: MySQL + API (Spring Boot) + PWA (nginx).
+#
+# Se levanta siempre con un nombre de proyecto por ambiente, que separa contenedores,
+# volúmenes y redes de test y prod:
+#   PROYECTO=nubarrio-test docker compose -p nubarrio-test --env-file <archivo .env> up -d --build
+#
+# Ningún servicio publica puertos en el host (cláusula 4). Solo el front entra a la red
+# externa "proxy", donde el nginx compartido lo encuentra por el alias ${PROYECTO}-front.
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  mysql:
+    <<: *restart
+    image: mysql:8.0
+    command:
+      - --innodb-buffer-pool-size=128M
+      - --performance-schema=OFF
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-connections=60
+      - --skip-name-resolve
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Falta MYSQL_ROOT_PASSWORD en el .env}
+      MYSQL_DATABASE: ${DB_NAME:-nubarrio}
+      MYSQL_USER: ${DB_USER:?Falta DB_USER en el .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el .env}
+      TZ: UTC
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # Por TCP para no dar "sano" durante la inicialización (que solo escucha por socket).
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    mem_limit: 448m
+    labels:
+      com.nubarrio.project: nubarrio
+
+  back:
+    <<: *restart
+    build:
+      context: ./back
+      labels:
+        com.nubarrio.project: nubarrio
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-nubarrio}
+      DB_USER: ${DB_USER:?Falta DB_USER en el .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el .env}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://leocrisvi.duckdns.org,https://leocrisvi-test.duckdns.org}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:?Falta SUPERADMIN_EMAIL en el .env}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:?Falta SUPERADMIN_PASSWORD en el .env}
+      SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Super Admin}
+      UPLOAD_DIR: /app/uploads
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      TZ: UTC
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"UP\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    mem_limit: 640m
+    labels:
+      com.nubarrio.project: nubarrio
+
+  front:
+    <<: *restart
+    build:
+      context: ./front
+      args:
+        VITE_BASE: /nubarrio/
+        VITE_API_URL: /nubarrio/api
+      labels:
+        com.nubarrio.project: nubarrio
+    depends_on:
+      back:
+        condition: service_healthy
+    networks:
+      default:
+      proxy:
+        aliases:
+          - ${PROYECTO:?Falta PROYECTO (nubarrio-test o nubarrio-prod); lo exporta el Jenkinsfile}-front
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 64m
+    labels:
+      com.nubarrio.project: nubarrio
+
+volumes:
+  mysql-data:
+  uploads:
+
+networks:
+  proxy:
+    external: true

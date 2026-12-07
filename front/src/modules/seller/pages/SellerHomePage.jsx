@@ -12,6 +12,7 @@ import { StoreLogo } from '../components/StoreLogo'
 import { sellerDb } from '../db'
 import { useSeller } from '../hooks/sellerContext'
 import { useAttentionCount } from '../orders/hooks/useAttentionCount'
+import { TodaySalesCard } from '../pos/components/TodaySalesCard'
 import { listLowStock } from '../services/productService'
 
 const NO_PARAMS = {}
@@ -19,7 +20,7 @@ const NO_PARAMS = {}
 export default function SellerHomePage() {
   useDocumentTitle('Inicio')
   const user = useSessionStore(selectUser)
-  const { store, loading, error, reload } = useSeller()
+  const { store, loading, error, reload, canWrite } = useSeller()
 
   if (loading) return <LoadingScreen label="Cargando tu tienda…" />
   if (store === undefined && error) return <ErrorState error={error} onRetry={reload} />
@@ -29,6 +30,9 @@ export default function SellerHomePage() {
   return (
     <>
       <WelcomeHero user={user} message="Este es el mostrador de tu tienda: revisa cómo va y surte a tiempo." />
+      <div className="mt-6">
+        <TodaySalesCard canSell={canWrite} />
+      </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <StoreCard store={store} />
         <LowStockCard />
@@ -41,7 +45,12 @@ export default function SellerHomePage() {
           description="Entradas, salidas y ajustes por conteo."
           to="/vendedor/inventario"
         />
-        <FeatureCard icon={Receipt} title="Punto de venta" description="Cobra en mostrador, incluso sin internet." />
+        <FeatureCard
+          icon={Receipt}
+          title="Punto de venta"
+          description="Cobra en mostrador, incluso sin internet."
+          to="/vendedor/vender"
+        />
         <OrdersFeatureCard />
       </FeatureGrid>
     </>

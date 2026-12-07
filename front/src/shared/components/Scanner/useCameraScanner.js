@@ -72,7 +72,7 @@ async function startZxing(stream, video, formats, onCode) {
   return () => controls.stop()
 }
 
-function startNative(detector, video, onCode) {
+function startNative(detector, video, onCode, continuous = false) {
   let timer = null
   let stopped = false
   const tick = async () => {
@@ -82,7 +82,7 @@ function startNative(detector, video, onCode) {
         const [found] = await detector.detect(video)
         if (found?.rawValue && !stopped) {
           onCode(found.rawValue, found.format)
-          return
+          if (!continuous) return
         }
       }
     } catch {
@@ -101,9 +101,11 @@ function startNative(detector, video, onCode) {
  * Maneja la cámara y la lectura de códigos. Mientras `active` sea true, abre la cámara
  * (trasera por defecto), decodifica con BarcodeDetector nativo o con ZXing como respaldo
  * y llama `onDetected(code, format)` una sola vez por sesión de escaneo.
+ * Con `continuous` la cámara sigue leyendo después de cada código (para escanear varios
+ * productos seguidos): el mismo código se ignora durante `repeatDelayMs` para no contarlo dos veces.
  * Al desactivarse o desmontarse apaga la cámara.
  */
-export function useCameraScanner({ active, formats, onDetected }) {
+export function useCameraScanner({ active, formats, onDetected, continuous = false, repeatDelayMs = 1500 }) {
   const videoRef = useRef(null)
   const onDetectedRef = useRef(onDetected)
   const trackRef = useRef(null)
@@ -167,8 +169,18 @@ export function useCameraScanner({ active, formats, onDetected }) {
         setDevices(all.filter((device) => device.kind === 'videoinput'))
 
         let done = false
+        let last = { code: null, at: 0 }
         const handle = (code, format) => {
           if (done || cancelled) return
+          if (continuous) {
+            const value = String(code).trim()
+            const now = Date.now()
+            // Evita contar varias veces el mismo código mientras sigue frente a la cámara.
+            if (now - last.at < 500 || (value === last.code && now - last.at < repeatDelayMs)) return
+            last = { code: value, at: now }
+            onDetectedRef.current?.(value, format)
+            return
+          }
           done = true
           stopDecoder()
           navigator.vibrate?.(80)
@@ -179,7 +191,7 @@ export function useCameraScanner({ active, formats, onDetected }) {
         const detector = await createNativeDetector(requested)
         if (cancelled) return stopAll()
         if (detector) {
-          stopDecoder = startNative(detector, video, handle)
+          stopDecoder = startNative(detector, video, handle, continuous)
           setState({ status: 'scanning', error: null, engine: 'native' })
         } else {
           stopDecoder = await startZxing(stream, video, requested, handle)
@@ -197,7 +209,7 @@ export function useCameraScanner({ active, formats, onDetected }) {
       cancelled = true
       stopAll()
     }
-  }, [active, deviceId, formatsKey, session])
+  }, [active, deviceId, formatsKey, session, continuous, repeatDelayMs])
 
   const toggleTorch = useCallback(async () => {
     const track = trackRef.current

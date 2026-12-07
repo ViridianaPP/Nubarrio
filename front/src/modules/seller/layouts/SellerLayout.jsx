@@ -16,8 +16,11 @@ import { SellerContext } from '../hooks/sellerContext'
 import { syncProducts } from '../services/productCache'
 import { getMyStore } from '../services/storeService'
 import { MOVEMENT_OPERATION } from '../sync/inventoryMovements'
+import { SALE_OPERATION } from '../pos/sync/sales'
 
-const SELLER_OPERATIONS = [MOVEMENT_OPERATION]
+// Importar las ventas del POS registra su procesador: las ventas pendientes se envían desde
+// cualquier pantalla del vendedor, no solo desde el punto de venta.
+const SELLER_OPERATIONS = [MOVEMENT_OPERATION, SALE_OPERATION]
 
 // La outbox solo envía operaciones del usuario con sesión.
 configureSync({ getUserId: () => useSessionStore.getState().user?.id ?? null })

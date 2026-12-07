@@ -72,6 +72,8 @@ export const router = createBrowserRouter([
                         lazy: page(() => import('../modules/seller/orders/pages/OrderDetailPage')),
                       },
                       { path: 'entregar', lazy: page(() => import('../modules/seller/orders/pages/DeliverPage')) },
+                      { path: 'vender', lazy: page(() => import('../modules/seller/pos/pages/PosPage')) },
+                      { path: 'ventas', lazy: page(() => import('../modules/seller/pos/pages/SalesPage')) },
                     ],
                   },
                 ],

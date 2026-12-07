@@ -8,11 +8,13 @@ import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_BYTES, shrinkImage } from '../utils/im
 /**
  * Foto de referencia del domicilio (fachada, portón…). En el celular abre la cámara trasera.
  * Se sube al elegirla; `onChange(url | null)` y `onUploadingChange(bool)` informan al formulario.
+ * Con `deferUpload` (sin conexión) no se sube: `onFileChange(file | null)` entrega la foto para
+ * guardarla en el dispositivo y subirla después. `file` es la foto ya guardada (para la vista previa).
  */
-export function ReferencePhotoInput({ value, onChange, onUploadingChange, disabled }) {
+export function ReferencePhotoInput({ value, file: savedFile, onChange, onFileChange, onUploadingChange, disabled, deferUpload }) {
   const id = useId()
   const inputRef = useRef(null)
-  const [preview, setPreview] = useState(value || null)
+  const [preview, setPreview] = useState(() => value || (savedFile ? URL.createObjectURL(savedFile) : null))
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
@@ -38,6 +40,12 @@ export function ReferencePhotoInput({ value, onChange, onUploadingChange, disabl
       return
     }
     setPreview(URL.createObjectURL(file))
+    if (deferUpload) {
+      onChange(null)
+      onFileChange?.(file)
+      return
+    }
+    onFileChange?.(null)
     setBusy(true)
     try {
       onChange(await uploadReferencePhoto(file))
@@ -55,6 +63,7 @@ export function ReferencePhotoInput({ value, onChange, onUploadingChange, disabl
     setPreview(null)
     setError('')
     onChange(null)
+    onFileChange?.(null)
   }
 
   return (
@@ -85,7 +94,7 @@ export function ReferencePhotoInput({ value, onChange, onUploadingChange, disabl
             )}
           </div>
           <div className="flex flex-1 flex-col gap-1">
-            <p className="text-sm font-semibold text-stone-700">{uploading ? 'Subiendo foto…' : 'Foto lista'}</p>
+            <p className="text-sm font-semibold text-stone-700">{uploading ? 'Subiendo foto…' : !value && savedFile ? 'Foto guardada en el dispositivo' : 'Foto lista'}</p>
             <div className="flex flex-wrap gap-1">
               <Button variant="ghost" icon={RefreshCw} onClick={() => inputRef.current?.click()} disabled={uploading || disabled}>
                 Cambiar
@@ -114,7 +123,9 @@ export function ReferencePhotoInput({ value, onChange, onUploadingChange, disabl
         </p>
       ) : (
         <p id={`${id}-hint`} className="text-sm text-stone-500">
-          Una foto de tu fachada o portón ayuda a la tienda a encontrarte. Máximo 5 MB.
+          {deferUpload
+            ? 'Sin conexión: la foto se guarda en este dispositivo y se sube al enviar el pedido. Máximo 5 MB.'
+            : 'Una foto de tu fachada o portón ayuda a la tienda a encontrarte. Máximo 5 MB.'}
         </p>
       )}
     </div>

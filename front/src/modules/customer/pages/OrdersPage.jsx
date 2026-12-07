@@ -18,7 +18,10 @@ import { useDocumentTitle } from '../../../shared/hooks/useDocumentTitle'
 import { useOnlineStatus } from '../../../shared/hooks/useOnlineStatus'
 import { useQuery } from '../../../shared/hooks/useQuery'
 import { formatCurrency, formatDateTime } from '../../../shared/utils/format'
+import { onSyncComplete } from '../../../shared/sync'
+import { selectUser, useSessionStore } from '../../auth'
 import { CachedDataNotice } from '../components/CachedDataNotice'
+import { PendingOrders } from '../components/PendingOrders'
 import { useAutoRefresh } from '../hooks/useAutoRefresh'
 import { listMyOrders, prefetchActiveOrders } from '../services/orderService'
 import {
@@ -40,6 +43,9 @@ export default function OrdersPage() {
   const queryParams = useMemo(() => ({ page, size: PAGE_SIZE, status }), [page, status])
   const { data, error, loading, reload } = useQuery(listMyOrders, queryParams)
   useAutoRefresh(reload, { intervalMs: 60000 })
+  const userId = useSessionStore(selectUser)?.id ?? null
+  // Al sincronizarse un pedido hecho sin conexión aparece en la lista del servidor.
+  useEffect(() => onSyncComplete(({ synced, rejected }) => (synced || rejected) && reload()), [reload])
 
   // Guarda el detalle y el QR de los pedidos en curso para enseñarlos sin conexión.
   useEffect(() => {
@@ -61,6 +67,8 @@ export default function OrdersPage() {
   return (
     <>
       <PageHeader eyebrow="Tus compras" title="Mis pedidos" description="Sigue tus pedidos y muestra tu QR al recibirlos." />
+
+      <PendingOrders userId={userId} />
 
       <div className="mb-4 sm:max-w-xs">
         <Select

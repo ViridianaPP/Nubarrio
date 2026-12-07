@@ -1,6 +1,9 @@
 import { ApiError } from './ApiError'
 import { http } from './client'
 
+// Una sola implementación (shared/utils/files); se reexporta aquí por compatibilidad.
+export { fileUrl } from '../utils/files'
+
 export const IMAGE_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/webp'])
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -34,16 +37,4 @@ export async function uploadImage(file, { signal, onProgress } = {}) {
       : undefined,
   })
   return data
-}
-
-/**
- * Convierte la url guardada por el back en una que el navegador pueda cargar.
- * Si la API vive en otro origen (VITE_API_URL absoluta), antepone ese origen.
- */
-export function fileUrl(url) {
-  if (!url) return null
-  if (/^(https?:|blob:|data:)/.test(url)) return url
-  const base = import.meta.env.VITE_API_URL
-  if (base && /^https?:/.test(base)) return new URL(url, base).toString()
-  return url
 }

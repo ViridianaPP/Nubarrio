@@ -17,6 +17,7 @@ import { useDocumentTitle } from '../../../shared/hooks/useDocumentTitle'
 import { useOnlineStatus } from '../../../shared/hooks/useOnlineStatus'
 import { useQuery } from '../../../shared/hooks/useQuery'
 import { cn } from '../../../shared/utils/cn'
+import { fileUrl } from '../../../shared/utils/files'
 import { formatCurrency, formatDateTime, formatPhone } from '../../../shared/utils/format'
 import { notifyError, notifySuccess } from '../../../shared/utils/notify'
 import { CachedDataNotice } from '../components/CachedDataNotice'
@@ -198,7 +199,7 @@ export default function OrderDetailPage() {
               {order.deliveryReferencePhotoUrl && (
                 <InfoItem label="Foto de referencia" className="sm:col-span-2">
                   <img
-                    src={order.deliveryReferencePhotoUrl}
+                    src={fileUrl(order.deliveryReferencePhotoUrl)}
                     alt="Foto de referencia del domicilio"
                     className="mt-1 max-h-56 rounded-xl object-cover"
                     loading="lazy"

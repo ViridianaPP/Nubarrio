@@ -1,0 +1,18 @@
+package utez.edu.mx.back.notification.model;
+
+public enum NotificationType {
+    NEW_ORDER,
+    ORDER_RECEIVED,
+    ORDER_CONFIRMED,
+    ORDER_REJECTED,
+    ORDER_PREPARING,
+    ORDER_READY,
+    ORDER_OUT_FOR_DELIVERY,
+    ORDER_DELIVERED,
+    ORDER_CANCELLED,
+    PAYMENT_APPROVED,
+    PAYMENT_FAILED,
+    LOW_STOCK,
+    SYNC_CONFLICT,
+    STORE_STATUS_CHANGED
+}

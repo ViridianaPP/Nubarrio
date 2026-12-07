@@ -1,0 +1,98 @@
+# Nubarrio: API (Spring Boot) + PWA (nginx). La base es el MySQL COMPARTIDO de la instancia
+# ("mysql-compartido", en la red externa "db"); este compose no levanta MySQL propio.
+#
+# Se levanta siempre con un nombre de proyecto por ambiente, que separa contenedores,
+# volúmenes y redes de test y prod:
+#   PROYECTO=nubarrio-test docker compose -p nubarrio-test --env-file <archivo .env> up -d --build
+#
+# Ningún servicio publica puertos en el host (cláusula 4). El front entra a la red externa
+# "proxy", donde el nginx compartido lo encuentra por el alias ${PROYECTO}-front; el back entra
+# a la red externa "db" para llegar a mysql-compartido. Ambas redes ya existen en la EC2.
+#
+# En la laptop se agrega un MySQL local con docker-compose.local.yml (ver docs/DESPLIEGUE.md).
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  back:
+    <<: *restart
+    build:
+      context: ./back
+      labels:
+        com.nubarrio.project: nubarrio
+    # Sin depends_on hacia MySQL: no está en este compose. Si mysql-compartido no responde al
+    # arrancar, el back reintenta 60 s dentro del mismo proceso (Hikari) y, si sigue sin base,
+    # sale y "restart: unless-stopped" lo vuelve a lanzar hasta que la base conteste.
+    environment:
+      DB_HOST: ${DB_HOST:-mysql-compartido}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:?Falta DB_NAME en el .env (nubarrio_test o nubarrio_prod)}
+      DB_USERNAME: ${DB_USERNAME:?Falta DB_USERNAME en el .env (usuario que da Cris)}
+      DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el .env}
+      # Heap y GC (guía). Los topes de memoria fuera del heap vienen fijos en back/Dockerfile.
+      JAVA_OPTS: ${JAVA_OPTS:--Xmx256m -XX:+UseSerialGC}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en el .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://leocrisvi.duckdns.org,https://leocrisvi-test.duckdns.org}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:?Falta SUPERADMIN_EMAIL en el .env}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:?Falta SUPERADMIN_PASSWORD en el .env}
+      SUPERADMIN_NAME: ${SUPERADMIN_NAME:-Super Admin}
+      UPLOAD_DIR: /app/uploads
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      TZ: UTC
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      - default   # para que el front le pase /api
+      - db        # para llegar a mysql-compartido
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"UP\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+    # Medido: ~315 MB en reposo y ~340 MB con carga ligera (heap ~125 MB + ~210 MB fuera del
+    # heap: metaspace ~108 MB, code cache, hilos). El tope deja que el heap llegue a sus 256 MB
+    # (-Xmx) sin que el kernel mate el contenedor; no es memoria reservada.
+    mem_limit: 480m
+    labels:
+      com.nubarrio.project: nubarrio
+
+  front:
+    <<: *restart
+    build:
+      context: ./front
+      args:
+        VITE_BASE: /nubarrio/
+        VITE_API_URL: /nubarrio/api
+      labels:
+        com.nubarrio.project: nubarrio
+    depends_on:
+      back:
+        condition: service_healthy
+    networks:
+      default:
+      proxy:
+        aliases:
+          - ${PROYECTO:?Falta PROYECTO (nubarrio-test o nubarrio-prod); lo exporta el Jenkinsfile}-front
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 64m
+    labels:
+      com.nubarrio.project: nubarrio
+
+volumes:
+  uploads:
+
+networks:
+  proxy:
+    external: true
+  db:
+    external: true

@@ -1,0 +1,13 @@
+# Solo hace falta el wrapper, el pom y src/
+target/
+uploads/
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.iml
+HELP.md
+.mvn/wrapper/maven-wrapper.jar
+Dockerfile
+.dockerignore

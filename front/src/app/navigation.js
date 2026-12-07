@@ -1,4 +1,4 @@
-import { House, LayoutDashboard, Store, Tags, UserRound, Users } from 'lucide-react'
+import { ClipboardList, House, LayoutDashboard, Store, Tags, UserRound, Users } from 'lucide-react'
 import { ROLES } from '../shared/utils/roles'
 
 /**
@@ -11,6 +11,7 @@ const NAVIGATION_BY_ROLE = {
     { to: '/admin/usuarios', label: 'Usuarios', icon: Users },
     { to: '/admin/tiendas', label: 'Tiendas', icon: Store },
     { to: '/admin/categorias', label: 'Categorías', icon: Tags },
+    { to: '/admin/pedidos', label: 'Pedidos', icon: ClipboardList },
   ],
   [ROLES.SELLER]: [{ to: '/vendedor', label: 'Mi tienda', icon: Store, end: true }],
   [ROLES.CUSTOMER]: [{ to: '/cliente', label: 'Inicio', icon: House, end: true }],

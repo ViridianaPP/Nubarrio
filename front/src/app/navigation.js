@@ -2,6 +2,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   Package,
+  PackageCheck,
   ReceiptText,
   ShoppingCart,
   Store,
@@ -10,6 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 import { CartNavBadge } from '../modules/customer/components/CartNavBadge'
+import { SellerOrdersBadge } from '../modules/seller/orders/components/SellerOrdersBadge'
 import { ROLES } from '../shared/utils/roles'
 
 /**
@@ -27,6 +29,7 @@ const NAVIGATION_BY_ROLE = {
   ],
   [ROLES.SELLER]: [
     { to: '/vendedor', label: 'Inicio', icon: LayoutDashboard, end: true },
+    { to: '/vendedor/pedidos', label: 'Pedidos', icon: PackageCheck, badge: SellerOrdersBadge },
     { to: '/vendedor/productos', label: 'Productos', icon: Package },
     { to: '/vendedor/inventario', label: 'Inventario', icon: ClipboardList },
     { to: '/vendedor/tienda', label: 'Mi tienda', icon: Store },

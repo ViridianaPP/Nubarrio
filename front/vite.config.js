@@ -8,9 +8,10 @@ const BACKGROUND_COLOR = '#fbf8f3'
 
 // El navegador ve la API en el mismo origen; se quita Origin para que el CORS del back
 // no rechace puertos que no tiene en su lista (p. ej. el 4173 de preview).
+// API_PROXY_TARGET permite apuntar a otro back local (por defecto el 8080).
 const apiProxy = {
   '/api': {
-    target: 'http://localhost:8080',
+    target: process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
     changeOrigin: true,
     configure: (proxy) => {
       proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'))

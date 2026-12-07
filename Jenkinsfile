@@ -49,6 +49,7 @@ pipeline {
 
         stage('Test back') {
             steps {
+                // Las pruebas usan H2 en memoria (perfil "test"): no tocan mysql-compartido.
                 // Maven dentro de un contenedor con la caché ~/.m2 en un volumen nombrado.
                 // Corre como root dentro del contenedor y al final devuelve la propiedad de
                 // los archivos generados al usuario de Jenkins para que pueda limpiar el workspace.
@@ -90,9 +91,38 @@ pipeline {
                         export PROYECTO
                         dc() { docker compose -p "$PROYECTO" --env-file "$ENV_FILE" "$@"; }
 
+                        echo "== Redes externas (las crea Cris en la EC2; aquí solo se verifican) =="
+                        for red in proxy db; do
+                            if ! docker network inspect "$red" >/dev/null 2>&1; then
+                                echo "Falta la red Docker externa '$red' en la instancia."
+                                echo "No se crea desde el pipeline: pídele a Cris que revise ~/environment (nginx en 'proxy', mysql-compartido en 'db')."
+                                exit 1
+                            fi
+                            echo "  red $red OK"
+                        done
+                        if ! docker network inspect db --format '{{range .Containers}}{{.Name}} {{end}}' | grep -qw mysql-compartido; then
+                            echo "  AVISO: mysql-compartido no aparece en la red db; el back reintentará hasta que esté."
+                        fi
+
                         echo "== Construyendo y levantando $PROYECTO =="
                         dc config --quiet
-                        dc up -d --build --remove-orphans
+                        dc build
+                        # El front espera a que el back esté sano. Si mysql-compartido no responde,
+                        # el back reintenta 60 s, sale y "up" falla; se reintenta unas veces antes
+                        # de rendirse (no se reinicia ni se toca mysql-compartido).
+                        intento=1
+                        until dc up -d --remove-orphans; do
+                            if [ "$intento" -ge 3 ]; then
+                                dc ps
+                                echo "== Conexión del back a mysql-compartido =="
+                                dc logs back 2>&1 | grep -iE "HikariPool|Started|Access denied|UnknownHost|Communications link" | tail -n 20 || true
+                                echo "El back no quedó sano tras $intento intentos (revisa la tabla de errores en docs/DESPLIEGUE.md)"
+                                exit 1
+                            fi
+                            echo "El back aún no está sano; reintento $((intento + 1))/3 en 20 s..."
+                            intento=$((intento + 1))
+                            sleep 20
+                        done
 
                         echo "== Esperando a que los servicios estén sanos (máx. 5 min) =="
                         limite=$((SECONDS + 300))
@@ -101,6 +131,11 @@ pipeline {
                             for id in $(dc ps -q); do
                                 estado=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id")
                                 nombre=$(docker inspect -f '{{.Name}}' "$id")
+                                # Si el back no alcanza mysql-compartido, sale y Docker lo reinicia
+                                # (restart: unless-stopped): eso es espera, no fallo, hasta el límite.
+                                if [ "$(docker inspect -f '{{.State.Status}}' "$id")" = "restarting" ]; then
+                                    estado="reiniciando"
+                                fi
                                 echo "  $nombre: $estado"
                                 if [ "$estado" = "unhealthy" ] || [ "$estado" = "exited" ]; then
                                     dc logs --tail 120
@@ -115,6 +150,8 @@ pipeline {
                             if [ "$SECONDS" -ge "$limite" ]; then
                                 dc ps
                                 dc logs --tail 120
+                                echo "== Conexión del back a mysql-compartido =="
+                                dc logs back 2>&1 | grep -iE "HikariPool|Started|Access denied|UnknownHost|Communications link" | tail -n 20 || true
                                 echo "Tiempo agotado esperando servicios sanos"
                                 exit 1
                             fi

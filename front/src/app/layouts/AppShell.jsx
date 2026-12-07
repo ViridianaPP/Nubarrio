@@ -82,6 +82,7 @@ function Sidebar({ items, user, onLogout }) {
                 >
                   <item.icon className="size-5 shrink-0" aria-hidden="true" />
                   {item.label}
+                  {item.badge && <item.badge placement="sidebar" />}
                 </NavLink>
               </li>
             ))}
@@ -128,7 +129,7 @@ function BottomNav({ items }) {
         {visible.map((item) => (
           <li key={item.to} className="min-w-0 flex-1">
             <NavLink to={item.to} end={item.end} className={({ isActive }) => bottomItemClasses(isActive)}>
-              {({ isActive }) => <BottomItemContent icon={item.icon} label={item.label} active={isActive} />}
+              {({ isActive }) => <BottomItemContent icon={item.icon} label={item.label} badge={item.badge} active={isActive} />}
             </NavLink>
           </li>
         ))}
@@ -165,6 +166,7 @@ function BottomNav({ items }) {
                 >
                   <item.icon className="size-5 shrink-0" aria-hidden="true" />
                   {item.label}
+                  {item.badge && <item.badge placement="sidebar" />}
                 </NavLink>
               </li>
             ))}
@@ -181,16 +183,17 @@ const bottomItemClasses = (active) =>
     active ? 'text-brand-700' : 'text-stone-500 hover:text-stone-800',
   )
 
-function BottomItemContent({ icon: Icon, label, active }) {
+function BottomItemContent({ icon: Icon, label, badge: ItemBadge, active }) {
   return (
     <>
       <span
         className={cn(
-          'flex h-8 w-14 items-center justify-center rounded-full transition-colors',
+          'relative flex h-8 w-14 items-center justify-center rounded-full transition-colors',
           active && 'bg-brand-100',
         )}
       >
         <Icon className="size-5" aria-hidden="true" />
+        {ItemBadge && <ItemBadge placement="bottom" />}
       </span>
       <span className="max-w-full truncate px-1">{label}</span>
     </>

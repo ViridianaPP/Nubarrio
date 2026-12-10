@@ -1,12 +1,5 @@
-import { QrCode, ShoppingBasket, Truck } from 'lucide-react'
 import { Outlet } from 'react-router'
 import { Logo, OfflineBanner } from '../../shared/components'
-
-const HIGHLIGHTS = [
-  { icon: ShoppingBasket, text: 'Vende en mostrador aunque se vaya el internet.' },
-  { icon: Truck, text: 'Recibe pedidos para recoger o a domicilio.' },
-  { icon: QrCode, text: 'Entrega segura con código QR.' },
-]
 
 export function AuthLayout() {
   return (

@@ -1,12 +1,5 @@
-import { QrCode, ShoppingBasket, Truck } from 'lucide-react'
 import { Outlet } from 'react-router'
 import { Logo, OfflineBanner } from '../../shared/components'
-
-const HIGHLIGHTS = [
-  { icon: ShoppingBasket, text: 'Vende en mostrador aunque se vaya el internet.' },
-  { icon: Truck, text: 'Recibe pedidos para recoger o a domicilio.' },
-  { icon: QrCode, text: 'Entrega segura con código QR.' },
-]
 
 export function AuthLayout() {
   return (
@@ -15,23 +8,9 @@ export function AuthLayout() {
         <div className="awning" aria-hidden="true" />
         <Clouds />
         <div className="relative flex flex-1 flex-col justify-between p-12 xl:p-16">
-          <Logo light markClassName="size-12" />
           <div className="max-w-md">
-            <h2 className="text-4xl leading-tight font-black tracking-tight xl:text-5xl">
-              Las tienditas de tu barrio, ahora en tu bolsillo.
-            </h2>
-            <ul className="mt-8 space-y-4">
-              {HIGHLIGHTS.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-center gap-3 text-lg text-brand-50">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/10">
-                    <Icon className="size-5 text-accent-200" aria-hidden="true" />
-                  </span>
-                  {text}
-                </li>
-              ))}
-            </ul>
+            
           </div>
-          <p className="text-sm text-brand-200">Hecho con cariño para el comercio de barrio.</p>
         </div>
       </aside>
 

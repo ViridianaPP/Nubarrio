@@ -1,8 +1,9 @@
 import { Receipt, TrendingUp, Wallet } from 'lucide-react'
 import { Card, ErrorState, Skeleton } from '../../../../shared/components'
 import { formatCurrency, formatNumber } from '../../../../shared/utils/format'
+import { channelBreakdown } from '../utils/summary'
 
-/** Resumen de ventas completadas del rango: número, total, ticket promedio y más vendidos. */
+/** Resumen del rango (ventas en tienda completadas + pedidos en línea entregados): número, total, ticket promedio y más vendidos. */
 export function SalesSummary({ title, data, error, loading, onRetry }) {
   return (
     <Card className="p-4 sm:p-6" aria-labelledby="summary-title">
@@ -20,7 +21,7 @@ export function SalesSummary({ title, data, error, loading, onRetry }) {
       ) : (
         <div className={loading ? 'opacity-60 transition-opacity' : 'transition-opacity'} aria-busy={loading || undefined}>
           <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-            <Stat icon={Receipt} label="Ventas" value={formatNumber(data.salesCount)} />
+            <Stat icon={Receipt} label="Ventas" value={formatNumber(data.salesCount)} hint={channelBreakdown(data)} />
             <Stat icon={Wallet} label="Total vendido" value={formatCurrency(data.totalSold)} />
             <Stat icon={TrendingUp} label="Ticket promedio" value={formatCurrency(data.averageTicket)} />
           </dl>
@@ -47,7 +48,7 @@ export function SalesSummary({ title, data, error, loading, onRetry }) {
   )
 }
 
-function Stat({ icon: Icon, label, value }) {
+function Stat({ icon: Icon, label, value, hint }) {
   return (
     <div className="rounded-xl bg-cream p-3 ring-1 ring-stone-900/5">
       <dt className="flex items-center gap-1.5 text-sm font-semibold text-stone-500">
@@ -55,6 +56,7 @@ function Stat({ icon: Icon, label, value }) {
         {label}
       </dt>
       <dd className="mt-0.5 text-2xl font-black tracking-tight text-stone-900 tabular-nums">{value}</dd>
+      {hint && <dd className="mt-0.5 text-xs text-stone-500">{hint}</dd>}
     </div>
   )
 }

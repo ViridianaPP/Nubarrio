@@ -25,7 +25,10 @@ export async function listConflicts({ page = 0, size = 5 } = {}, { signal } = {}
   return data
 }
 
-/** GET /api/sales/summary -> { salesCount, totalSold, averageTicket, topProducts[] } (solo COMPLETED). */
+/**
+ * GET /api/sales/summary -> { salesCount, posSalesCount, deliveredOrdersCount, totalSold, averageTicket, topProducts[] }.
+ * Suma ventas COMPLETED del punto de venta y pedidos en línea DELIVERED (por fecha de entrega).
+ */
 export async function getSalesSummary({ from, to } = {}, { signal } = {}) {
   const params = {}
   if (from) params.from = from

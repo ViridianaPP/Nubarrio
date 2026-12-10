@@ -10,7 +10,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import utez.edu.mx.back.order.model.Order;
 import utez.edu.mx.back.order.model.OrderStatus;
+import utez.edu.mx.back.sale.repository.SaleTotals;
+import utez.edu.mx.back.sale.repository.TopProductRow;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
@@ -68,4 +72,33 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     Page<Order> search(@Param("storeId") Long storeId,
                        @Param("status") OrderStatus status,
                        Pageable pageable);
+
+    /** Pedidos entregados de la tienda en el rango (por fecha de entrega): cuentan como ventas en línea. */
+    @Query("""
+            SELECT new utez.edu.mx.back.sale.repository.SaleTotals(COUNT(o), SUM(o.total))
+            FROM Order o
+            WHERE o.store.id = :storeId
+              AND o.status = utez.edu.mx.back.order.model.OrderStatus.DELIVERED
+              AND (:from IS NULL OR o.deliveredAt >= :from)
+              AND (:to IS NULL OR o.deliveredAt <= :to)
+            """)
+    SaleTotals summarizeDelivered(@Param("storeId") Long storeId,
+                                  @Param("from") LocalDateTime from,
+                                  @Param("to") LocalDateTime to);
+
+    /** Productos de los pedidos entregados en el rango, agrupados (cantidad e importe). */
+    @Query("""
+            SELECT new utez.edu.mx.back.sale.repository.TopProductRow(
+                i.product.id, i.productName, SUM(i.quantity), SUM(i.subtotal))
+            FROM OrderItem i
+            JOIN i.order o
+            WHERE o.store.id = :storeId
+              AND o.status = utez.edu.mx.back.order.model.OrderStatus.DELIVERED
+              AND (:from IS NULL OR o.deliveredAt >= :from)
+              AND (:to IS NULL OR o.deliveredAt <= :to)
+            GROUP BY i.product.id, i.productName
+            """)
+    List<TopProductRow> findDeliveredProducts(@Param("storeId") Long storeId,
+                                              @Param("from") LocalDateTime from,
+                                              @Param("to") LocalDateTime to);
 }

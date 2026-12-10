@@ -6,6 +6,7 @@ import { useQuery } from '../../../../shared/hooks/useQuery'
 import { formatCurrency, formatNumber } from '../../../../shared/utils/format'
 import { localDayBoundary, toServerDateTime } from '../../utils/dates'
 import { getSalesSummary } from '../services/saleService'
+import { channelBreakdown } from '../utils/summary'
 
 const todayRange = () => {
   const now = new Date()
@@ -53,6 +54,7 @@ function TodayFigures() {
       <span className="text-sm text-stone-600">
         {formatNumber(data.salesCount)} {data.salesCount === 1 ? 'venta' : 'ventas'} · ticket promedio {formatCurrency(data.averageTicket)}
       </span>
+      {data.salesCount > 0 && <span className="w-full text-sm text-stone-500">{channelBreakdown(data)}</span>}
     </p>
   )
 }

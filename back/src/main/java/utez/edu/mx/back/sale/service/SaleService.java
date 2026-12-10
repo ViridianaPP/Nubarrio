@@ -5,6 +5,7 @@ import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -20,6 +21,7 @@ import utez.edu.mx.back.inventory.model.MovementType;
 import utez.edu.mx.back.inventory.service.InventoryService;
 import utez.edu.mx.back.notification.model.NotificationType;
 import utez.edu.mx.back.notification.service.NotificationService;
+import utez.edu.mx.back.order.repository.OrderRepository;
 import utez.edu.mx.back.product.model.Product;
 import utez.edu.mx.back.sale.controller.dto.CancelSaleRequest;
 import utez.edu.mx.back.sale.controller.dto.SaleItemRequest;
@@ -39,6 +41,7 @@ import utez.edu.mx.back.sale.model.SaleStatus;
 import utez.edu.mx.back.sale.repository.SaleRepository;
 import utez.edu.mx.back.sale.repository.SaleSequenceRepository;
 import utez.edu.mx.back.sale.repository.SaleTotals;
+import utez.edu.mx.back.sale.repository.TopProductRow;
 import utez.edu.mx.back.store.model.Store;
 import utez.edu.mx.back.store.service.StoreService;
 import utez.edu.mx.back.user.model.User;
@@ -77,6 +80,7 @@ public class SaleService {
     private final StoreService storeService;
     private final NotificationService notificationService;
     private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
     private final Validator validator;
     private final TransactionTemplate writeTransaction;
     private final TransactionTemplate readTransaction;
@@ -87,6 +91,7 @@ public class SaleService {
                        StoreService storeService,
                        NotificationService notificationService,
                        UserRepository userRepository,
+                       OrderRepository orderRepository,
                        Validator validator,
                        PlatformTransactionManager transactionManager) {
         this.saleRepository = saleRepository;
@@ -95,6 +100,7 @@ public class SaleService {
         this.storeService = storeService;
         this.notificationService = notificationService;
         this.userRepository = userRepository;
+        this.orderRepository = orderRepository;
         this.validator = validator;
         this.writeTransaction = new TransactionTemplate(transactionManager);
         this.writeTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -127,25 +133,47 @@ public class SaleService {
     }
 
     /**
-     * Resumen de ventas COMPLETED en el rango (por fecha efectiva de venta): número de ventas, total vendido, ticket
-     * promedio y los 5 productos más vendidos por cantidad.
+     * Resumen de lo vendido en el rango: ventas COMPLETED del punto de venta (por fecha efectiva de venta) más pedidos
+     * en línea DELIVERED (por fecha de entrega). Devuelve número de ventas, total vendido, ticket promedio, el desglose
+     * por canal y los 5 productos más vendidos por cantidad.
      */
     @Transactional(readOnly = true)
     public SalesSummaryResponse summarize(Long sellerId, LocalDateTime from, LocalDateTime to) {
         validateRange(from, to);
         Store store = storeService.getOwnedStore(sellerId);
-        SaleTotals totals = saleRepository.summarize(store.getId(), from, to);
-        long count = totals == null ? 0 : totals.salesCount();
-        BigDecimal totalSold = totals == null || totals.totalSold() == null
-                ? BigDecimal.ZERO.setScale(2) : totals.totalSold().setScale(2, RoundingMode.HALF_UP);
+        SaleTotals posTotals = saleRepository.summarize(store.getId(), from, to);
+        SaleTotals orderTotals = orderRepository.summarizeDelivered(store.getId(), from, to);
+        long posCount = countOf(posTotals);
+        long orderCount = countOf(orderTotals);
+        long count = posCount + orderCount;
+        BigDecimal totalSold = amountOf(posTotals).add(amountOf(orderTotals)).setScale(2, RoundingMode.HALF_UP);
         BigDecimal averageTicket = count == 0
                 ? BigDecimal.ZERO.setScale(2) : totalSold.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP);
-        List<TopProductResponse> topProducts = saleRepository
-                .findTopProducts(store.getId(), from, to, PageRequest.of(0, TOP_PRODUCTS_LIMIT)).stream()
+
+        Map<Long, TopProductRow> byProduct = new LinkedHashMap<>();
+        List<TopProductRow> rows = new ArrayList<>(saleRepository.findTopProducts(store.getId(), from, to,
+                Pageable.unpaged()));
+        rows.addAll(orderRepository.findDeliveredProducts(store.getId(), from, to));
+        for (TopProductRow row : rows) {
+            byProduct.merge(row.productId(), row, (a, b) -> new TopProductRow(a.productId(), a.productName(),
+                    a.quantity() + b.quantity(), a.total().add(b.total())));
+        }
+        List<TopProductResponse> topProducts = byProduct.values().stream()
+                .sorted(Comparator.comparingLong(TopProductRow::quantity).reversed()
+                        .thenComparing(TopProductRow::productId))
+                .limit(TOP_PRODUCTS_LIMIT)
                 .map(row -> new TopProductResponse(row.productId(), row.productName(), row.quantity(),
                         row.total().setScale(2, RoundingMode.HALF_UP)))
                 .toList();
-        return new SalesSummaryResponse(from, to, count, totalSold, averageTicket, topProducts);
+        return new SalesSummaryResponse(from, to, count, posCount, orderCount, totalSold, averageTicket, topProducts);
+    }
+
+    private static long countOf(SaleTotals totals) {
+        return totals == null ? 0 : totals.salesCount();
+    }
+
+    private static BigDecimal amountOf(SaleTotals totals) {
+        return totals == null || totals.totalSold() == null ? BigDecimal.ZERO : totals.totalSold();
     }
 
     /**

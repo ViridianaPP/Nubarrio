@@ -300,6 +300,20 @@ class SaleIntegrationTest {
     }
 
     @Test
+    void summaryEndpointFiltersByUtcRangeLikeTheFront() throws Exception {
+        Product cola = createProduct(store, "10.00", 5, 0);
+        saleService.registerSale(seller.getId(), onlineSale(new BigDecimal("10"),
+                new SaleItemRequest(cola.getId(), 1, null)));
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC).withNano(0);
+
+        mockMvc.perform(get("/api/sales/summary").header(HttpHeaders.AUTHORIZATION, sellerToken)
+                        .param("from", now.minusHours(12).toString())
+                        .param("to", now.plusHours(12).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.salesCount").value(1));
+    }
+
+    @Test
     void salesAreIsolatedByStoreAndForbiddenForCustomers() throws Exception {
         Product cola = createProduct(store, "10.00", 5, 0);
         SaleResponse sale = saleService.registerSale(seller.getId(), onlineSale(new BigDecimal("10"),

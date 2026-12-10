@@ -8,6 +8,8 @@ public record SalesSummaryResponse(
         LocalDateTime from,
         LocalDateTime to,
         long salesCount,
+        long posSalesCount,
+        long deliveredOrdersCount,
         BigDecimal totalSold,
         BigDecimal averageTicket,
         List<TopProductResponse> topProducts

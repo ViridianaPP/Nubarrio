@@ -20,6 +20,13 @@ import utez.edu.mx.back.inventory.repository.InventoryMovementRepository;
 import utez.edu.mx.back.notification.model.Notification;
 import utez.edu.mx.back.notification.model.NotificationType;
 import utez.edu.mx.back.notification.repository.NotificationRepository;
+import utez.edu.mx.back.order.model.DeliveryType;
+import utez.edu.mx.back.order.model.Order;
+import utez.edu.mx.back.order.model.OrderItem;
+import utez.edu.mx.back.order.model.OrderStatus;
+import utez.edu.mx.back.order.model.PaymentMethod;
+import utez.edu.mx.back.order.model.PaymentStatus;
+import utez.edu.mx.back.order.repository.OrderRepository;
 import utez.edu.mx.back.product.model.Product;
 import utez.edu.mx.back.product.repository.ProductRepository;
 import utez.edu.mx.back.sale.controller.dto.CancelSaleRequest;
@@ -78,6 +85,8 @@ class SaleIntegrationTest {
     private InventoryMovementRepository movementRepository;
     @Autowired
     private NotificationRepository notificationRepository;
+    @Autowired
+    private OrderRepository orderRepository;
     @Autowired
     private JwtService jwtService;
 
@@ -311,6 +320,53 @@ class SaleIntegrationTest {
                         .param("to", now.plusHours(12).toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.salesCount").value(1));
+    }
+
+    @Test
+    void summaryAddsDeliveredOnlineOrdersButNotPendingOnes() {
+        Product cola = createProduct(store, "10.00", 50, 0);
+        Product chips = createProduct(store, "20.00", 50, 0);
+        saleService.registerSale(seller.getId(), onlineSale(new BigDecimal("100"),
+                new SaleItemRequest(cola.getId(), 1, null)));
+        User customer = createUser(Role.CUSTOMER);
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+        saveOrder(customer, chips, 3, OrderStatus.DELIVERED, now);
+        saveOrder(customer, chips, 1, OrderStatus.PREPARING, null);
+
+        SalesSummaryResponse summary = saleService.summarize(seller.getId(), now.minusHours(1), now.plusHours(1));
+
+        assertThat(summary.salesCount()).isEqualTo(2);
+        assertThat(summary.posSalesCount()).isEqualTo(1);
+        assertThat(summary.deliveredOrdersCount()).isEqualTo(1);
+        // 10 del punto de venta + 60 del pedido + 15 de envío.
+        assertThat(summary.totalSold()).isEqualByComparingTo("85.00");
+        assertThat(summary.averageTicket()).isEqualByComparingTo("42.50");
+        assertThat(summary.topProducts().getFirst().productId()).isEqualTo(chips.getId());
+        assertThat(summary.topProducts().getFirst().quantity()).isEqualTo(3);
+
+        SalesSummaryResponse yesterday = saleService.summarize(seller.getId(), now.minusDays(2), now.minusDays(1));
+        assertThat(yesterday.salesCount()).isZero();
+    }
+
+    private void saveOrder(User customer, Product product, int quantity, OrderStatus status, LocalDateTime deliveredAt) {
+        BigDecimal subtotal = product.getPrice().multiply(BigDecimal.valueOf(quantity));
+        Order order = Order.builder()
+                .clientOrderId(UUID.randomUUID().toString())
+                .store(store)
+                .customer(customer)
+                .subtotal(subtotal)
+                .deliveryFee(new BigDecimal("15.00"))
+                .total(subtotal.add(new BigDecimal("15.00")))
+                .paymentMethod(PaymentMethod.CASH)
+                .paymentStatus(status == OrderStatus.DELIVERED ? PaymentStatus.PAID : PaymentStatus.PENDING)
+                .deliveryType(DeliveryType.PICKUP)
+                .contactPhone("7771234567")
+                .status(status)
+                .deliveredAt(deliveredAt)
+                .build();
+        order.addItem(OrderItem.builder().product(product).productName(product.getName())
+                .unitPrice(product.getPrice()).quantity(quantity).subtotal(subtotal).build());
+        orderRepository.save(order);
     }
 
     @Test
